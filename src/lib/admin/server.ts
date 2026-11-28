@@ -1,7 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { getAuthToken, getCurrentAdminUser } from "@/lib/auth/session";
+import { getAuthToken } from "@/lib/auth/session";
 import { fetchGraphQL } from "@/lib/graphql";
 import { fetchGraphQLWithErrors } from "@/lib/graphql/rawFetch";
 import {
@@ -41,7 +41,21 @@ import type { AdminPermission } from "./permissions";
 import { getAdminGraphQLHeaders } from "./headers";
 import { createTokenCache, tokenKey } from "@/lib/auth/tokenCache";
 
+export interface AdminBootstrap {
+  user: {
+    id: string;
+    databaseId: number;
+    name: string;
+    email: string;
+    avatarId: string | null;
+    avatarUrl: string | null;
+    hasManualPassword: boolean;
+  };
+  permissions: string[];
+}
+
 const accessCache = createTokenCache<string[]>("admin-access", 20_000);
+const bootstrapCache = createTokenCache<AdminBootstrap>("admin-bootstrap", 20_000);
 
 export const ADMIN_UNREAD_COUNT_QUERY = `query GetAdminUnreadCount { adminUnreadNotificationsCount }`;
 
@@ -55,23 +69,50 @@ export class AdminAccessError extends Error {
   }
 }
 
-async function resolveAdminAccess(): Promise<{ permissions: string[] } | null> {
-  const token = await getAuthToken();
-  if (!token) return null;
-
+async function loadBootstrap(token: string): Promise<AdminBootstrap | null> {
   const key = tokenKey(token);
-  const cached = accessCache.get(key);
-  if (cached) return { permissions: cached };
+  const cached = bootstrapCache.get(key);
+  if (cached) return cached;
 
-  const user = await getCurrentAdminUser();
-  if (!user?.isStaff) {
+  const data = await adminFetch(ADMIN_BOOTSTRAP_QUERY);
+  const viewer = data?.viewer;
+  if (!viewer?.id || viewer.isStaff !== true) {
     accessCache.delete(key);
     return null;
   }
 
-  const permissions = user.adminPermissions ?? [];
+  const permissions: string[] = Array.isArray(viewer.adminPermissions)
+    ? viewer.adminPermissions.filter((permission: unknown): permission is string => typeof permission === "string")
+    : [];
+  const avatarId = viewer.avatarUrl ? String(viewer.avatarUrl) : null;
+
+  const bootstrap: AdminBootstrap = {
+    user: {
+      id: viewer.id,
+      databaseId: Number(viewer.databaseId ?? 0),
+      name: String(viewer.name ?? ""),
+      email: String(viewer.email ?? ""),
+      avatarId,
+      avatarUrl: await resolveAvatarUrl(avatarId).catch(() => null),
+      hasManualPassword: Boolean(viewer.hasManualPassword),
+    },
+    permissions,
+  };
+
+  bootstrapCache.set(key, bootstrap);
   accessCache.set(key, permissions);
-  return { permissions };
+  return bootstrap;
+}
+
+async function resolveAdminAccess(): Promise<{ permissions: string[] } | null> {
+  const token = await getAuthToken();
+  if (!token) return null;
+
+  const cached = accessCache.get(tokenKey(token));
+  if (cached) return { permissions: cached };
+
+  const bootstrap = await loadBootstrap(token);
+  return bootstrap ? { permissions: bootstrap.permissions } : null;
 }
 
 export async function requireAdmin(permission?: AdminPermission): Promise<{ permissions: string[] }> {
@@ -87,6 +128,7 @@ export async function assertAdminApi(permission?: AdminPermission): Promise<{ pe
   if (permission && !access.permissions.includes(permission)) throw new AdminAccessError("دسترسی غیرمجاز", 403);
   return access;
 }
+
 export async function assertAdminApiAny(permissions: AdminPermission[]): Promise<{ permissions: string[] }> {
   const access = await resolveAdminAccess();
   if (!access) throw new AdminAccessError("دسترسی غیرمجاز", 401);
@@ -113,37 +155,12 @@ export async function adminAction(
   return fetchGraphQLWithErrors(query, variables, token, undefined, undefined, undefined, getAdminGraphQLHeaders());
 }
 
-export interface AdminBootstrap {
-  user: {
-    id: string;
-    databaseId: number;
-    name: string;
-    email: string;
-    avatarId: string | null;
-    avatarUrl: string | null;
-    hasManualPassword: boolean;
-  };
-  permissions: string[];
-}
-
 export const getAdminBootstrap = cache(async (): Promise<AdminBootstrap> => {
-  const data = await adminFetch(ADMIN_BOOTSTRAP_QUERY);
-  const viewer = data?.viewer;
-  if (!viewer?.id || viewer?.isStaff !== true) redirect("/admin-login");
-  const permissions = Array.isArray(viewer.adminPermissions) ? viewer.adminPermissions : [];
-
-  return {
-    user: {
-      id: viewer.id,
-      databaseId: Number(viewer.databaseId ?? 0),
-      name: String(viewer.name ?? ""),
-      email: String(viewer.email ?? ""),
-      avatarId: viewer.avatarUrl ? String(viewer.avatarUrl) : null,
-      avatarUrl: await resolveAvatarUrl(viewer.avatarUrl ? String(viewer.avatarUrl) : null),
-      hasManualPassword: Boolean(viewer.hasManualPassword),
-    },
-    permissions,
-  };
+  const token = await getAuthToken();
+  if (!token) redirect("/admin-login");
+  const bootstrap = await loadBootstrap(token);
+  if (!bootstrap) redirect("/admin-login");
+  return bootstrap;
 });
 
 export async function getAdminDashboardWithContext(bootstrap: AdminBootstrap) {
@@ -215,6 +232,7 @@ export async function getAdminCdKeyStockWithContext(bootstrap: AdminBootstrap, v
     summary: { available: 0, reserved: 0, used: 0, failed: 0, total: 0 },
   };
 }
+
 export async function getAdminUsersWithContext(bootstrap: AdminBootstrap, variables: Record<string, unknown> = {}) {
   assertAdminBootstrapPermission(bootstrap, "users.read");
   const data = await adminFetch(ADMIN_USERS_QUERY, { first: 20, segment: "all", ...variables });

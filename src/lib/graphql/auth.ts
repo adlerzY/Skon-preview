@@ -24,28 +24,27 @@ export const WRITE_REVIEW_MUTATION = `
 `;
 
 export const CUSTOMER_ORDERS_QUERY = `
-  query GetCustomerOrders($after: String, $statuses: [OrderStatusEnum]) {
-    customer {
-      databaseId
-      orders(first: 10, after: $after, where: { statuses: $statuses }) {
-        pageInfo { hasNextPage endCursor }
-        nodes {
-          id databaseId orderNumber status date cancelledAt total
-          paymentState fulfillmentSummary retryMode payDeadline
-          lineItems {
-            nodes {
-              id databaseId quantity total
-              fulfillmentStatus
-              cdkeyReady
-              btlProductId
-              btlVariationId
-              btlUnitPrice
-              product { node { name databaseId } }
-              metaData { key value }
-            }
+  query GetCustomerOrders($after: String, $statuses: [String], $search: String) {
+    myOrders(first: 10, after: $after, statuses: $statuses, search: $search) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        id databaseId orderNumber status date cancelledAt total
+        paymentState fulfillmentSummary retryMode payDeadline
+        lineItems {
+          nodes {
+            id databaseId quantity total
+            fulfillmentStatus
+            cdkeyReady
+            btlProductId
+            btlVariationId
+            btlUnitPrice
+            product { node { name databaseId } }
+            metaData { key value }
           }
         }
       }
+    }
+    customer {
       downloadableItems {
         nodes { downloadId url product { databaseId } }
       }

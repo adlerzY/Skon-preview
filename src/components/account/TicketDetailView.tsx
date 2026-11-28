@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { AccountBackLink } from "./AccountPageFrame";
 import { Card } from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import TicketReplyThread, { type ReplyNode } from "./TicketReplyThread";
@@ -33,14 +32,8 @@ export default function TicketDetailView({ ticket, userName }: { ticket: TicketD
   const [status, setStatus] = useState(ticket.ticketStatus ?? "open");
 
   return (
-    <div className="flex flex-col gap-6 max-w-2xl">
-      <Link
-        href="/my-account/tickets"
-        className="inline-flex items-center gap-1 text-sm text-brand-m_khonsa hover:text-white transition-colors"
-      >
-        <ChevronRight size={16} />
-        بازگشت به تیکت‌ها
-      </Link>
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
+      <AccountBackLink href="/my-account/tickets" label="بازگشت به تیکت‌ها" />
 
       <Card className="p-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-surface_hover pb-4">

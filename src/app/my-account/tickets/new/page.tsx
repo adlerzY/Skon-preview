@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
-import { ChevronRight } from "lucide-react";
 import { getAuthToken, getCurrentUser } from "@/lib/auth/session";
 import { fetchGraphQL } from "@/lib/graphql";
 import { CUSTOMER_ORDERS_LIGHT_QUERY } from "@/lib/graphql/auth";
 import NewTicketForm from "@/components/account/NewTicketForm";
+import AccountPageFrame from "@/components/account/AccountPageFrame";
 
 export default async function NewTicketPage() {
   const token = await getAuthToken();
@@ -15,16 +14,15 @@ export default async function NewTicketPage() {
   const orders = data?.customer?.orders?.nodes ?? [];
 
   return (
-    <div className="flex flex-col gap-6 max-w-xl">
-      <Link
-        href="/my-account/tickets"
-        className="inline-flex items-center gap-1 text-sm text-brand-m_khonsa hover:text-white transition-colors"
-      >
-        <ChevronRight size={16} />
-        بازگشت به تیکت‌ها
-      </Link>
-      <h1 className="text-xl font-black text-white">ارسال تیکت جدید</h1>
-      <NewTicketForm orders={orders} />
-    </div>
+    <AccountPageFrame
+      title="ارسال تیکت جدید"
+      description="مشکل یا سؤال خود را برای تیم پشتیبانی بنویسید."
+      backHref="/my-account/tickets"
+      backLabel="بازگشت به تیکت‌ها"
+    >
+      <div className="max-w-2xl">
+        <NewTicketForm orders={orders} />
+      </div>
+    </AccountPageFrame>
   );
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Package, LifeBuoy, MessageSquare, UserCog, LogOut, ArrowRight, X } from "lucide-react";
+import { LayoutDashboard, Package, LifeBuoy, MessageSquare, UserCog, LogOut, X } from "lucide-react";
 import UserAvatar from "@/components/ui/UserAvatar";
 import AdminBadge from "@/components/ui/AdminBadge";
 import { useLogout } from "@/lib/hooks/useLogout";
@@ -49,7 +49,7 @@ export default function DashboardSidebar({
       }`}
     >
       <div className="flex h-full w-full flex-col lg:w-[260px]">
-        <div className="relative flex flex-col items-center rounded-none gap-3 p-6 border-b border-brand-surface_hover shrink-0">
+        <div className="relative flex flex-col items-center gap-3 p-6 border-b border-brand-surface_hover shrink-0">
           <button
             type="button"
             onClick={onClose}
@@ -61,13 +61,9 @@ export default function DashboardSidebar({
           <UserAvatar src={avatarUrl} name={name} size="lg" ring />
           {isStaff && <AdminBadge />}
           <span className="text-sm font-bold text-white truncate max-w-full">{name}</span>
-          <Link href="/" className="text-sm font-medium text-brand-m_khonsa hover:text-white flex items-center gap-1.5 transition-colors">
-            <ArrowRight size={14} />
-            بازگشت به فروشگاه
-          </Link>
         </div>
 
-        <nav className="flex flex-col rounded-none flex-1 overflow-y-auto">
+        <nav className="flex flex-col flex-1 overflow-y-auto">
           {navItems.map(({ href, label, icon: Icon, exact }) => {
             const active = exact ? pathname === href : pathname?.startsWith(href);
             return (
@@ -75,7 +71,7 @@ export default function DashboardSidebar({
                 key={href}
                 href={href}
                 onClick={onClose}
-                className={`flex items-center gap-3 px-5 py-3.5 text-sm font-semibold whitespace-nowrap border-r-[3px] rounded-none transition-colors ${
+                className={`flex items-center gap-3 px-5 py-3.5 text-sm font-semibold whitespace-nowrap border-r-[3px] transition-colors ${
                   active ? "border-brand-blue text-white bg-brand-blue/5" : "border-transparent text-brand-m_khonsa hover:text-white hover:bg-white/5"
                 }`}
               >
@@ -88,7 +84,7 @@ export default function DashboardSidebar({
           <button
             onClick={logout}
             disabled={isLoggingOut}
-            className="flex items-center gap-3 px-5 rounded-none py-3.5 text-sm font-semibold whitespace-nowrap text-red-500 hover:bg-red-500/10 transition-colors mt-auto shrink-0 border-t border-brand-surface_hover disabled:opacity-50"
+            className="flex items-center gap-3 px-5 py-3.5 text-sm font-semibold whitespace-nowrap text-red-500 hover:bg-red-500/10 transition-colors mt-auto shrink-0 border-t border-brand-surface_hover disabled:opacity-50"
           >
             <LogOut size={18} strokeWidth={2.25} />
             {isLoggingOut ? "در حال خروج..." : "خروج از حساب"}

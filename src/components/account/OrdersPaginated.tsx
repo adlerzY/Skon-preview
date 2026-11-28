@@ -21,6 +21,7 @@ interface OrdersResponse {
 
 const POLL_MS = 7000;
 const MAX_POLLS = 12;
+const SEARCH_DEBOUNCE_MS = 400;
 
 const STATUS_OPTIONS = [
   { value: "ALL", label: "همه" },
@@ -33,8 +34,14 @@ const STATUS_OPTIONS = [
   { value: "FAILED", label: "ناموفق" },
 ];
 
-async function requestOrders(status: string, after?: string | null, signal?: AbortSignal): Promise<OrdersResponse> {
+async function requestOrders(
+  status: string,
+  search: string,
+  after?: string | null,
+  signal?: AbortSignal
+): Promise<OrdersResponse> {
   const params = new URLSearchParams({ status });
+  if (search) params.set("search", search);
   if (after) params.set("after", after);
   const res = await fetch(`/api/account/orders?${params.toString()}`, { cache: "no-store", signal });
   const data = await res.json().catch(() => null);
@@ -68,10 +75,14 @@ export default function OrdersPaginated({
   const [error, setError] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   const statusRef = useRef(status);
+  const searchRef = useRef(search);
   const extendedRef = useRef(false);
   const pollCountRef = useRef(0);
+  const firstRunRef = useRef(true);
+  const lastSearchRef = useRef("");
 
   statusRef.current = status;
+  searchRef.current = search.trim();
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -91,15 +102,49 @@ export default function OrdersPaginated({
     setDownloads(data.downloadableItems);
   }, []);
 
+  const loadFirstPage = useCallback(
+    async (nextStatus: string, nextSearch: string) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      extendedRef.current = false;
+      pollCountRef.current = 0;
+      setIsLoading(true);
+      setError("");
+      try {
+        const data = await requestOrders(nextStatus, nextSearch, null, controller.signal);
+        if (!controller.signal.aborted) applyFirstPage(data);
+      } catch {
+        if (!controller.signal.aborted) setError("دریافت سفارش‌ها انجام نشد؛ دوباره تلاش کنید");
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    },
+    [applyFirstPage]
+  );
+
+  useEffect(() => {
+    if (firstRunRef.current) {
+      firstRunRef.current = false;
+      return;
+    }
+    const trimmed = search.trim();
+    const delay = trimmed !== lastSearchRef.current ? SEARCH_DEBOUNCE_MS : 0;
+    lastSearchRef.current = trimmed;
+    const timer = window.setTimeout(() => void loadFirstPage(status, trimmed), delay);
+    return () => window.clearTimeout(timer);
+  }, [status, search, loadFirstPage]);
+
   useEffect(() => {
     if (!shouldPoll) return;
     const timer = window.setInterval(async () => {
       if (extendedRef.current || pollCountRef.current >= MAX_POLLS || document.visibilityState === "hidden") return;
       pollCountRef.current += 1;
-      const requested = statusRef.current;
+      const requestedStatus = statusRef.current;
+      const requestedSearch = searchRef.current;
       try {
-        const data = await requestOrders(requested);
-        if (extendedRef.current || statusRef.current !== requested) return;
+        const data = await requestOrders(requestedStatus, requestedSearch);
+        if (extendedRef.current || statusRef.current !== requestedStatus || searchRef.current !== requestedSearch) return;
         applyFirstPage(data);
       } catch {}
     }, POLL_MS);
@@ -110,28 +155,9 @@ export default function OrdersPaginated({
     extendedRef.current = false;
     pollCountRef.current = 0;
     try {
-      applyFirstPage(await requestOrders(statusRef.current));
+      applyFirstPage(await requestOrders(statusRef.current, searchRef.current));
     } catch {}
   }, [applyFirstPage]);
-
-  const handleStatusChange = async (nextStatus: string) => {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    extendedRef.current = false;
-    pollCountRef.current = 0;
-    setStatus(nextStatus);
-    setIsLoading(true);
-    setError("");
-    try {
-      const data = await requestOrders(nextStatus, null, controller.signal);
-      if (!controller.signal.aborted) applyFirstPage(data);
-    } catch {
-      if (!controller.signal.aborted) setError("دریافت سفارش‌ها انجام نشد؛ دوباره تلاش کنید");
-    } finally {
-      if (!controller.signal.aborted) setIsLoading(false);
-    }
-  };
 
   const handleLoadMore = async () => {
     if (!pageInfo.endCursor || isLoading) return;
@@ -142,7 +168,7 @@ export default function OrdersPaginated({
     setIsLoading(true);
     setError("");
     try {
-      const data = await requestOrders(status, pageInfo.endCursor, controller.signal);
+      const data = await requestOrders(status, search.trim(), pageInfo.endCursor, controller.signal);
       if (!controller.signal.aborted) {
         setOrders((previous) => [...previous, ...data.orders]);
         setPageInfo(data.pageInfo);
@@ -154,11 +180,7 @@ export default function OrdersPaginated({
     }
   };
 
-  const filteredOrders = useMemo(() => {
-    const trimmed = search.trim();
-    if (!trimmed) return orders;
-    return orders.filter((order) => String(order.orderNumber || order.databaseId).includes(trimmed));
-  }, [orders, search]);
+  const searching = search.trim().length > 0;
 
   return (
     <div className="flex flex-col gap-3">
@@ -168,14 +190,16 @@ export default function OrdersPaginated({
         <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-surface_m" />
         <input
           type="text"
+          inputMode="numeric"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="جستجو بر اساس شماره سفارش..."
           className="w-full bg-brand-surface border border-brand-surface_hover pr-9 pl-3 py-2.5 text-sm text-brand-active focus:outline-none focus:border-brand-blue transition-colors"
         />
+        {isLoading && <Loader2 size={14} className="absolute left-3 top-1/2 -translate-y-1/2 animate-spin text-brand-blue" />}
       </div>
 
-      <FilterTabs options={STATUS_OPTIONS} value={status} onChange={handleStatusChange} />
+      <FilterTabs options={STATUS_OPTIONS} value={status} onChange={setStatus} />
 
       {error && (
         <p className="text-xs text-red-500 font-medium bg-red-500/10 border border-red-500/20 p-3">{error}</p>
@@ -185,9 +209,13 @@ export default function OrdersPaginated({
         <div className="flex items-center justify-center py-10 text-brand-m_khonsa gap-2 text-sm">
           <Loader2 size={16} className="animate-spin" /> در حال بارگذاری...
         </div>
+      ) : !isLoading && orders.length === 0 && searching ? (
+        <div className="bg-brand-surface border border-brand-surface_hover p-10 text-center text-brand-m_khonsa">
+          سفارشی با این شماره پیدا نشد.
+        </div>
       ) : (
         <div className={isLoading ? "opacity-60 transition-opacity" : "transition-opacity"}>
-          <OrdersTable orders={filteredOrders} downloadableItems={downloads} onOrderChanged={reload} />
+          <OrdersTable orders={orders} downloadableItems={downloads} onOrderChanged={reload} />
         </div>
       )}
 

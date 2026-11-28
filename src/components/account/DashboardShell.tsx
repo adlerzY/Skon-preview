@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import DashboardSidebar from "./DashboardSidebar";
@@ -65,7 +67,7 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
       />
 
       <div className="flex-1 min-w-0 flex flex-col h-screen">
-        <div className="h-[58px] rounded-none shrink-0 border-b border-brand-surface_hover flex items-center justify-between px-3 md:px-6 bg-brand-surface/50">
+        <div className="relative h-[58px] shrink-0 border-b border-brand-surface_hover flex items-center justify-between px-3 md:px-6 bg-brand-surface/50">
           <div className="flex items-center gap-2 md:gap-3 min-w-0">
             <button
               type="button"
@@ -77,15 +79,32 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
             </button>
             <div className="flex items-center gap-2.5 min-w-0">
               <UserAvatar src={user.avatarUrl} name={user.name} size="sm" />
-              <span className="text-sm font-bold text-white truncate hidden sm:inline">
+              <span className="text-sm font-bold text-white truncate hidden lg:inline">
                 خوش اومدی صفا اوردی {user.name.split(" ")[0]} 👋
               </span>
             </div>
           </div>
+
+          <Link
+            href="/"
+            aria-label="بازگشت به فروشگاه"
+            className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center"
+          >
+            <Image
+              src="/images/arena2battleLogo.webp"
+              alt="Arena2Battle"
+              width={100}
+              height={36}
+              priority
+              style={{ width: "auto" }}
+              className="h-8 w-auto object-contain"
+            />
+          </Link>
+
           <NotificationBell />
         </div>
         <main
-          className={`flex-1 min-h-0 w-full p-4 md:p-6 pb-[calc(58px+env(safe-area-inset-bottom))] lg:pb-6 ${
+          className={`flex-1 min-h-0 w-full p-4 md:p-6 pb-[calc(58px+env(safe-area-inset-bottom))] lg:pb-6 [scrollbar-gutter:stable] ${
             isDashboardRoot ? "overflow-y-auto lg:overflow-hidden" : "overflow-y-auto"
           }`}
         >

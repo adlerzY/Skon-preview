@@ -11,6 +11,11 @@
   .admin-shell main :where(p, td, label, input, textarea, select, button) {
     font-size: max(0.875rem, 1em);
   }
+  .admin-shell *:not(.rounded-full),
+.admin-shell *:not(.rounded-full)::before,
+.admin-shell *:not(.rounded-full)::after {
+  border-radius: 0 !important;
+}
 }
 
 @layer base {

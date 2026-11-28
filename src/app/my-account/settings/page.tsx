@@ -7,6 +7,7 @@ import AvatarPicker from "@/components/account/AvatarPicker";
 import ProfileEditForm from "@/components/account/ProfileEditForm";
 import SetPasswordForm from "@/components/account/SetPasswordForm";
 import SessionsList from "@/components/account/SessionsList";
+import AccountPageFrame from "@/components/account/AccountPageFrame";
 import { AccountSettingsLoadingShell } from "@/components/account/AccountPageLoadingShell";
 
 type SessionsData = Awaited<ReturnType<typeof fetchGraphQL>>;
@@ -26,7 +27,7 @@ async function SettingsDataStream({
   const sessions = data?.viewer?.sessions ?? [];
   const hasRealEmail = Boolean(user.email) && !user.email.toLowerCase().endsWith("@phone.arena2battle.local");
   return (
-    <>
+    <div className="flex flex-col gap-6">
       <div className="bg-brand-surface border border-brand-surface_hover p-6 flex flex-col gap-6">
         <AvatarPicker
           currentAvatarId={user.avatarId}
@@ -50,34 +51,23 @@ async function SettingsDataStream({
         </div>
         <SessionsList sessions={sessions} currentSessionId={currentSessionId} />
       </div>
-    </>
+    </div>
   );
 }
 
 export default async function SettingsPage() {
-  const tokenPromise = getAuthToken();
-  const token = await tokenPromise;
+  const token = await getAuthToken();
   const dataPromise = fetchGraphQL(GET_SESSIONS_QUERY, {}, [], "no-store", token || undefined);
   const currentSessionIdPromise = getSessionId();
-  const userPromise = getCurrentUser();
-  const user = await userPromise;
+  const user = await getCurrentUser();
 
   if (!user) redirect("/my-account");
 
   return (
-    <div className="flex flex-col gap-6 max-w-2xl">
-      <div>
-        <h1 className="text-xl font-black text-white mb-1">تنظیمات حساب</h1>
-        <p className="text-sm text-brand-m_khonsa">مدیریت اطلاعات نمایشی، عکس پروفایل و دستگاه‌های متصل به حساب شما</p>
-      </div>
-
+    <AccountPageFrame title="تنظیمات حساب" description="مدیریت اطلاعات نمایشی، عکس پروفایل و دستگاه‌های متصل به حساب شما.">
       <Suspense fallback={<AccountSettingsLoadingShell />}>
-        <SettingsDataStream
-          user={user}
-          currentSessionIdPromise={currentSessionIdPromise}
-          dataPromise={dataPromise}
-        />
+        <SettingsDataStream user={user} currentSessionIdPromise={currentSessionIdPromise} dataPromise={dataPromise} />
       </Suspense>
-    </div>
+    </AccountPageFrame>
   );
 }

@@ -1,11 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ClipboardList,
-  ExternalLink,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
@@ -86,31 +84,27 @@ export default function AdminSidebar({ user, permissions, isCollapsed, isMobileO
 
   return (
     <aside
-      className={`fixed inset-y-0 right-0 z-50 flex h-dvh w-[min(18rem,88vw)] flex-col rounded-none border-l border-brand-surface_hover bg-brand-menu transition-[transform,width] duration-150 ease-out lg:sticky lg:top-0 lg:z-30 lg:visible lg:pointer-events-auto lg:translate-x-0 ${isCollapsed ? "lg:w-[76px]" : "lg:w-[256px]"} ${isMobileOpen ? "visible translate-x-0 pointer-events-auto" : "invisible translate-x-full pointer-events-none"}`}
+      className={`fixed inset-y-0 right-0 z-50 flex h-dvh w-[min(18rem,88vw)] flex-col border-l border-brand-surface_hover bg-brand-menu transition-[transform,width] duration-150 ease-out lg:sticky lg:top-0 lg:z-30 lg:visible lg:pointer-events-auto lg:translate-x-0 ${isCollapsed ? "lg:w-[76px]" : "lg:w-[256px]"} ${isMobileOpen ? "visible translate-x-0 pointer-events-auto" : "invisible translate-x-full pointer-events-none"}`}
       aria-label="منوی مدیریت"
     >
-      <div className={`flex h-[60px] shrink-0 items-center rounded-none border-b border-brand-surface_hover ${compact ? "justify-center px-2" : "justify-between px-4"}`}>
-        <Link href="/admin" onClick={onClose} className="flex min-w-0 items-center rounded-none" aria-label="پیشخوان آرنا۲بتل">
-          <Image
-            src="/images/arena2battleLogo.webp"
-            alt="آرنا۲بتل"
-            width={128}
-            height={48}
-            priority
-            className={compact ? "h-8 w-[54px] rounded-none object-contain" : "h-9 w-[116px] rounded-none object-contain object-right"}
-          />
+      <div className={`flex h-[60px] shrink-0 items-center border-b border-brand-surface_hover ${compact ? "justify-center px-2" : "justify-between px-4"}`}>
+        <Link href="/admin" onClick={onClose} className="flex min-w-0 items-center gap-2.5" aria-label="پیشخوان مدیریت">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center bg-brand-blue/10 text-brand-blue">
+            <ShieldCheck size={18} strokeWidth={1.9} />
+          </span>
+          {!compact ? <span className="truncate text-[15px] font-semibold text-brand-active">پنل مدیریت</span> : null}
         </Link>
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-none text-brand-m_khonsa hover:bg-brand-surface hover:text-brand-white lg:hidden"
+          className="inline-flex h-9 w-9 items-center justify-center text-brand-m_khonsa hover:bg-brand-surface hover:text-brand-white lg:hidden"
           aria-label="بستن منو"
         >
           <X size={18} />
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto rounded-none px-2 py-4" aria-label="بخش‌های پنل">
+      <nav className="flex-1 overflow-y-auto px-2 py-4" aria-label="بخش‌های پنل">
         {groups.map((group, groupIndex) => (
           <section key={group.label} className={groupIndex > 0 ? "mt-5" : ""}>
             {!compact ? <h2 className="mb-1.5 px-3 text-[12px] font-medium text-brand-surface_m">{group.label}</h2> : null}
@@ -124,7 +118,7 @@ export default function AdminSidebar({ user, permissions, isCollapsed, isMobileO
         ))}
       </nav>
 
-      <div className="shrink-0 rounded-none border-t border-brand-surface_hover px-2 py-3">
+      <div className="shrink-0 border-t border-brand-surface_hover px-2 py-3">
         <div className={`mb-2 flex min-h-11 items-center gap-3 px-2 ${compact ? "justify-center" : ""}`}>
           <UserAvatar src={user.avatarUrl} name={user.name} size="sm" />
           {!compact ? (
@@ -136,7 +130,6 @@ export default function AdminSidebar({ user, permissions, isCollapsed, isMobileO
         </div>
         <div className="space-y-0.5">
           <SidebarAction href="/admin/settings" label="تنظیمات حساب" icon={Settings2} compact={compact} onClick={onClose} />
-          <SidebarAction href="/" label="بازگشت به فروشگاه" icon={ExternalLink} compact={compact} onClick={onClose} />
           <button
             type="button"
             onClick={() => {
@@ -145,7 +138,7 @@ export default function AdminSidebar({ user, permissions, isCollapsed, isMobileO
             }}
             disabled={isLoggingOut}
             title={compact ? "خروج از پنل" : undefined}
-            className={`flex min-h-10 w-full items-center gap-3 rounded-none px-3 text-[14px] text-brand-m_khonsa transition-colors hover:bg-brand-surface hover:text-brand-zard disabled:opacity-50 ${compact ? "justify-center" : ""}`}
+            className={`flex min-h-10 w-full items-center gap-3 px-3 text-[14px] text-brand-m_khonsa transition-colors hover:bg-brand-surface hover:text-brand-zard disabled:opacity-50 ${compact ? "justify-center" : ""}`}
           >
             <LogOut size={18} className="shrink-0" />
             {!compact ? <span>{isLoggingOut ? "در حال خروج…" : "خروج از پنل"}</span> : null}
@@ -173,12 +166,11 @@ function NavLink({
   return (
     <Link
       href={item.href}
-      prefetch={false}
       onClick={onClose}
       title={compact ? item.label : undefined}
       aria-label={item.label}
       aria-current={active ? "page" : undefined}
-      className={`relative flex min-h-10 items-center gap-3 rounded-none px-3 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-blue ${compact ? "justify-center" : ""} ${active ? "border-r-2 border-brand-blue bg-brand-surface text-brand-white" : "border-r-2 border-transparent text-brand-m_khonsa hover:bg-brand-surface hover:text-brand-white"}`}
+      className={`relative flex min-h-10 items-center gap-3 px-3 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-blue ${compact ? "justify-center" : ""} ${active ? "border-r-2 border-brand-blue bg-brand-surface text-brand-white" : "border-r-2 border-transparent text-brand-m_khonsa hover:bg-brand-surface hover:text-brand-white"}`}
     >
       <Icon size={18} strokeWidth={1.8} className={`shrink-0 ${active ? "text-brand-blue" : "text-brand-surface_m"}`} />
       {!compact ? <span className="truncate">{item.label}</span> : null}
@@ -202,11 +194,10 @@ function SidebarAction({
   return (
     <Link
       href={href}
-      prefetch={false}
       onClick={onClick}
       title={compact ? label : undefined}
       aria-label={label}
-      className={`flex min-h-10 items-center gap-3 rounded-none px-3 text-[14px] text-brand-m_khonsa transition-colors hover:bg-brand-surface hover:text-brand-white ${compact ? "justify-center" : ""}`}
+      className={`flex min-h-10 items-center gap-3 px-3 text-[14px] text-brand-m_khonsa transition-colors hover:bg-brand-surface hover:text-brand-white ${compact ? "justify-center" : ""}`}
     >
       <Icon size={18} className="shrink-0" />
       {!compact ? <span>{label}</span> : null}

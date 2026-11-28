@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Send } from "lucide-react";
 import UserAvatar from "@/components/ui/UserAvatar";
 
@@ -10,6 +10,12 @@ export interface ReplyNode {
   authorName: string;
   content: string;
   createdAt: string;
+}
+
+const POLL_INTERVAL_MS = 15_000;
+
+function maxReplyId(replies: ReplyNode[]) {
+  return replies.reduce((max, reply) => Math.max(max, Number(reply.id) || 0), 0);
 }
 
 export default function TicketReplyThread({
@@ -27,6 +33,58 @@ export default function TicketReplyThread({
   const [content, setContent] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const lastIdRef = useRef(maxReplyId(replies));
+  const statusCallbackRef = useRef(onStatusChange);
+  const closedRef = useRef(false);
+
+  statusCallbackRef.current = onStatusChange;
+
+  const fetchUpdates = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const res = await fetch(`/api/tickets/${ticketId}/updates?after=${lastIdRef.current}`, {
+          cache: "no-store",
+          signal,
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const incoming: ReplyNode[] = Array.isArray(data?.replies) ? data.replies : [];
+
+        if (incoming.length > 0) {
+          lastIdRef.current = Math.max(lastIdRef.current, maxReplyId(incoming));
+          setItems((previous) => {
+            const seen = new Set(previous.map((reply) => reply.id));
+            const fresh = incoming.filter((reply) => !seen.has(reply.id));
+            return fresh.length > 0 ? [...previous, ...fresh] : previous;
+          });
+        }
+
+        if (typeof data?.ticketStatus === "string") {
+          closedRef.current = data.ticketStatus === "closed";
+          statusCallbackRef.current?.(data.ticketStatus);
+        }
+      } catch {}
+    },
+    [ticketId]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const tick = () => {
+      if (document.visibilityState !== "visible" || closedRef.current) return;
+      void fetchUpdates(controller.signal);
+    };
+
+    const interval = window.setInterval(tick, POLL_INTERVAL_MS);
+    document.addEventListener("visibilitychange", tick);
+
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [fetchUpdates]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -53,18 +111,10 @@ export default function TicketReplyThread({
         return;
       }
 
-      setItems((previous) => [
-        ...previous,
-        {
-          id: `local-${Date.now()}`,
-          authorRole: "customer",
-          authorName: userName,
-          content: trimmed,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
       setContent("");
-      onStatusChange?.(typeof data?.ticketStatus === "string" ? data.ticketStatus : "open");
+      closedRef.current = false;
+      await fetchUpdates();
+      statusCallbackRef.current?.(typeof data?.ticketStatus === "string" ? data.ticketStatus : "open");
     } catch {
       setError("خطا در ارتباط با سرور");
     } finally {
@@ -82,7 +132,7 @@ export default function TicketReplyThread({
             const isStaff = reply.authorRole === "staff";
             return (
               <div key={reply.id} className={`flex gap-3 ${isStaff ? "flex-row" : "flex-row-reverse"}`}>
-                <UserAvatar name={reply.authorName} size="sm" />
+                <UserAvatar name={isStaff ? "پشتیبانی" : reply.authorName || userName} size="sm" />
                 <div
                   className={`flex-1 p-3 border max-w-[80%] ${
                     isStaff ? "bg-brand-blue/10 border-brand-blue/20" : "bg-brand-bg border-brand-surface_hover"

@@ -1,9 +1,9 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuthToken, getCurrentUser } from "@/lib/auth/session";
 import { fetchGraphQL } from "@/lib/graphql";
 import TicketsPaginated from "@/components/account/TicketsPaginated";
+import AccountPageFrame, { NewTicketLink } from "@/components/account/AccountPageFrame";
 import { AccountTicketsLoadingShell } from "@/components/account/AccountPageLoadingShell";
 
 const TICKETS_QUERY = `
@@ -37,23 +37,19 @@ export default async function TicketsPage() {
   const dataPromise = tokenPromise.then((token) =>
     fetchGraphQL(TICKETS_QUERY, {}, [], "no-store", token || undefined)
   );
-  const userPromise = getCurrentUser();
-  const user = await userPromise;
+  const user = await getCurrentUser();
 
   if (!user) redirect("/my-account");
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-black text-white">تیکت‌های پشتیبانی</h1>
-        <Link href="/my-account/tickets/new" className="bg-brand-blue text-white text-sm font-bold px-4 py-2.5">
-          + تیکت جدید
-        </Link>
-      </div>
-
+    <AccountPageFrame
+      title="تیکت‌های پشتیبانی"
+      description="گفتگوهای شما با تیم پشتیبانی؛ پاسخ‌ها همین‌جا نمایش داده می‌شوند."
+      action={<NewTicketLink />}
+    >
       <Suspense fallback={<AccountTicketsLoadingShell />}>
         <TicketsDataStream dataPromise={dataPromise} />
       </Suspense>
-    </div>
+    </AccountPageFrame>
   );
 }
