@@ -19,7 +19,7 @@ const nextConfig = {
   images: {
     formats: ['image/webp'],
 
-    deviceSizes: [360, 414, 640, 750, 828, 1080, 1200, 1600, 1920],
+    deviceSizes: [640, 828, 1080, 1200, 1600],
 
     imageSizes: [16, 24, 32, 48, 64, 86, 96, 108, 128, 256, 384],
 
@@ -64,7 +64,7 @@ const nextConfig = {
         headers: [
           {
             key: 'Cache-Control',
-            value: 'public, max-age=604800, stale-while-revalidate=2592000',
+            value: 'public, max-age=2592000, stale-while-revalidate=31536000',
           },
         ],
       },

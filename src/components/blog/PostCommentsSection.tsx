@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { getPostComments } from "@/lib/graphql/blogComments";
-import { getCurrentUser } from "@/lib/auth/session";
-import CommentThread from "@/components/comments/CommentThread";
+import CommentThreadWithViewer from "@/components/comments/CommentThreadWithViewer";
 import Skeleton from "@/components/ui/Skeleton";
 
 interface PostCommentsSectionProps {
@@ -10,18 +9,13 @@ interface PostCommentsSectionProps {
 }
 
 async function PostCommentsData({ postId, initialCommentsCount }: PostCommentsSectionProps) {
-  const [{ comments }, user] = await Promise.all([
-    getPostComments(postId),
-    getCurrentUser().catch(() => null),
-  ]);
+  const { comments } = await getPostComments(postId);
 
   return (
-    <CommentThread
+    <CommentThreadWithViewer
       targetId={postId}
       initialComments={comments}
       initialCommentsCount={initialCommentsCount ?? 0}
-      isLoggedIn={Boolean(user)}
-      isStaff={Boolean(user?.isStaff)}
       writeEndpoint="/api/blog/comments"
       replyEndpoint="/api/blog/comments/reply"
     />

@@ -11,7 +11,7 @@ const AUTH_TOKEN_MAX_AGE = 60 * 60 * 24 * 3;
 const WP_GRAPHQL_URL = process.env.NEXT_PUBLIC_WORDPRESS_API_URL;
 const INTERNAL_WP_GRAPHQL_URL = process.env.INTERNAL_WORDPRESS_API_URL;
 const FALLBACK_PROD_URL = "https://api.arena2battle.com/graphql";
-const REFRESH_TIMEOUT_MS = 6_000;
+const REFRESH_TIMEOUT_MS = 4_000;
 const REFRESH_SUCCESS_COOLDOWN_SECONDS = 90;
 const RECENT_REFRESH_TTL_MS = 60_000;
 const REFRESH_QUERY =
@@ -20,6 +20,17 @@ const TOUCH_SESSION_QUERY =
   "mutation TouchSession($sessionId: String!) { touchSession(input: { sessionId: $sessionId }) { success } }";
 
 const LEGACY_ROUTE_PREFIXES = ["/shop", "/product"];
+
+const REFRESH_FREE_API_PREFIXES = [
+  "/api/search",
+  "/api/header",
+  "/api/blog/posts",
+  "/api/reviews/list",
+  "/api/revalidate",
+  "/api/health",
+  "/api/payment",
+  "/api/auth",
+];
 
 const PUBLIC_GRAPHQL_HOST = (() => {
   try {
@@ -181,10 +192,7 @@ async function applyAuthRefresh(request: NextRequest): Promise<RefreshOutcome> {
   };
 }
 
-function finalizeAuthCookie(
-  response: NextResponse,
-  outcome: RefreshOutcome
-): NextResponse {
+function finalizeAuthCookie(response: NextResponse, outcome: RefreshOutcome): NextResponse {
   if (outcome.token) {
     response.cookies.set(AUTH_TOKEN_COOKIE, outcome.token, {
       httpOnly: true,
@@ -205,15 +213,20 @@ function finalizeAuthCookie(
   }
   return response;
 }
+
 function needsServerAuth(pathname: string): boolean {
+  if (pathname.startsWith("/api")) {
+    return !REFRESH_FREE_API_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+    );
+  }
   return (
-    pathname.startsWith("/api") ||
     pathname.startsWith("/my-account") ||
     pathname.startsWith("/cart") ||
-    pathname.startsWith("/admin") ||
-    /\/blog(\/|$)/.test(pathname)
+    pathname.startsWith("/admin")
   );
 }
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -240,7 +253,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-     const refreshed =
+  const refreshed =
     hasAuthToken && needsServerAuth(pathname)
       ? await applyAuthRefresh(request)
       : { token: null, cooldownSeconds: 0 };
@@ -278,13 +291,6 @@ export async function proxy(request: NextRequest) {
 
   if (KNOWN_REGIONS.includes(firstSegment)) {
     const response = NextResponse.next({ request });
-    if (cookieRegion !== firstSegment) {
-      response.cookies.set(REGION_COOKIE, firstSegment, {
-        path: "/",
-        maxAge: 60 * 60 * 24 * 365,
-        sameSite: "lax",
-      });
-    }
     return finalizeAuthCookie(response, refreshed);
   }
 

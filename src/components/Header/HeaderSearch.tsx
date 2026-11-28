@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -38,20 +39,20 @@ export default function HeaderSearch() {
     (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key === "Enter" && searchQuery.trim()) {
         setShowResults(false);
-        router.push(`/search?q=${encodeURIComponent(searchQuery)}`);
+        router.push(`/${activeRegion}/search?q=${encodeURIComponent(searchQuery)}`);
       }
       if (e.key === "Escape") {
         setShowResults(false);
       }
     },
-    [searchQuery, router]
+    [searchQuery, router, activeRegion]
   );
 
   const handlePrefetchAll = useCallback(() => {
     if (searchQuery.trim()) {
-      router.prefetch(`/search?q=${encodeURIComponent(searchQuery)}`);
+      router.prefetch(`/${activeRegion}/search?q=${encodeURIComponent(searchQuery)}`);
     }
-  }, [searchQuery, router]);
+  }, [searchQuery, router, activeRegion]);
 
   const handleResultClick = useCallback(() => {
     setShowResults(false);
@@ -138,7 +139,7 @@ export default function HeaderSearch() {
             </div>
             {searchResults.length > 0 && (
               <Link
-                href={`/search?q=${encodeURIComponent(searchQuery)}`}
+                href={`/${activeRegion}/search?q=${encodeURIComponent(searchQuery)}`}
                 onClick={handleResultClick}
                 onMouseEnter={handlePrefetchAll}
                 onFocus={handlePrefetchAll}

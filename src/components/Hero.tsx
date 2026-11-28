@@ -18,7 +18,6 @@ interface Props {
 }
 
 const AUTOPLAY_MS = 5000;
-const MOUNT_REST_AFTER_MS = 1500;
 
 export default function CategoryHero({ banners, heading }: Props) {
   const total = banners?.length ?? 0;
@@ -37,18 +36,14 @@ export default function CategoryHero({ banners, heading }: Props) {
   }, [total]);
 
   useEffect(() => {
-    if (total <= 1) return;
-    const timer = window.setTimeout(() => setMountedCount(total), MOUNT_REST_AFTER_MS);
-    return () => window.clearTimeout(timer);
-  }, [total]);
-
-  useEffect(() => {
     setMountedCount((current) => Math.min(total, Math.max(current, activeIndex + 2)));
   }, [activeIndex, total]);
 
   useEffect(() => {
     if (total <= 1 || !isPlaying) return;
-    const interval = setInterval(handleNext, AUTOPLAY_MS);
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") handleNext();
+    }, AUTOPLAY_MS);
     return () => clearInterval(interval);
   }, [isPlaying, total, handleNext]);
 

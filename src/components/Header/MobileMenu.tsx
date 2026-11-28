@@ -245,7 +245,7 @@ export default function MobileMenu({ activeRegion, siteNoticePromise, regionsPro
       const query = searchQuery;
       setSearchQuery("");
       setIsSearchActive(false);
-      router.push(`/search?q=${encodeURIComponent(query)}`);
+      router.push(`/${currentRegion}/search?q=${encodeURIComponent(query)}`);
     }
   };
 
@@ -375,7 +375,7 @@ export default function MobileMenu({ activeRegion, siteNoticePromise, regionsPro
                   </div>
                 ))}
                 <Link
-                  href={`/search?q=${encodeURIComponent(searchQuery)}`}
+                  href={`/${currentRegion}/search?q=${encodeURIComponent(searchQuery)}`}
                   onClick={closeSearch}
                   className="block text-center bg-brand-surface hover:bg-brand-surface_hover text-white text-[13px] font-bold w-full p-2.5 rounded border border-white/5 transition-colors mt-2"
                 >

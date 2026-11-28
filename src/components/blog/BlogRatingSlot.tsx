@@ -1,9 +1,10 @@
-import { getAuthToken, getCurrentUser } from "@/lib/auth/session";
-import { fetchGraphQL } from "@/lib/graphql";
-import { GET_MY_RATING_QUERY } from "@/lib/graphql/blog";
+"use client";
+
+import { useEffect, useState } from "react";
+import { useHeaderViewer } from "@/components/Header/HeaderViewerProvider";
 import BlogRating from "./BlogRating";
 
-export default async function BlogRatingSlot({
+export default function BlogRatingSlot({
   postId,
   averageRating,
   ratingCount,
@@ -12,22 +13,36 @@ export default async function BlogRatingSlot({
   averageRating: number;
   ratingCount: number;
 }) {
-  const [user, token] = await Promise.all([
-    getCurrentUser().catch(() => null),
-    getAuthToken(),
-  ]);
+  const { user, loading } = useHeaderViewer();
+  const hasUser = Boolean(user);
+  const [myRating, setMyRating] = useState<number | null>(null);
 
-  const ratingData = token
-    ? await fetchGraphQL(GET_MY_RATING_QUERY, { id: String(postId) }, [], "no-store", token)
-    : null;
+  useEffect(() => {
+    if (!hasUser) {
+      setMyRating(null);
+      return;
+    }
+    const controller = new AbortController();
+    fetch(`/api/blog/rating/status?postId=${postId}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (typeof data?.myRating === "number") setMyRating(data.myRating);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [postId, hasUser]);
 
   return (
     <BlogRating
+      key={`${postId}:${myRating ?? "none"}`}
       postId={postId}
       initialAverage={averageRating}
       initialCount={ratingCount}
-      isLoggedIn={Boolean(user)}
-      initialMyRating={ratingData?.post?.myRating ?? null}
+      isLoggedIn={hasUser || loading}
+      initialMyRating={myRating}
     />
   );
 }

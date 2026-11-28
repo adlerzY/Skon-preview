@@ -220,6 +220,10 @@
     content-visibility: auto;
     contain-intrinsic-size: auto 720px;
   }
+  .cv-footer {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 420px;
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .skeleton-shimmer::after {

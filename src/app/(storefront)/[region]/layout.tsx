@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import Header from "@/components/Header/Header";
 import Footer from "@/components/Footer/Footer";
+import RegionCookieSync from "@/components/Header/RegionCookieSync";
 import { KNOWN_REGIONS } from "@/lib/regions";
 import { DEFAULT_SEO_DESCRIPTION, SEO_REGION, makeMetadata, absoluteUrl } from "@/lib/seo/site";
 
@@ -53,6 +54,7 @@ export default async function RegionLayout({
 
   return (
     <>
+      <RegionCookieSync region={activeRegion} />
       <Header activeRegion={activeRegion} />
       <div className="flex-1">{children}</div>
       <Footer activeRegion={activeRegion} />
