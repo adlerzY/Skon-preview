@@ -57,8 +57,9 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   return makeMetadata({
     title: `خرید ${product.name}`,
     description: `خرید ${product.name} با تحویل سریع و پشتیبانی هر روز هفته.${priceText} ${summary}`.trim(),
-    path: `/${SEO_REGION}/${canonicalCategory}/${product.slug}`,
+    path: region === SEO_REGION ? `/${SEO_REGION}/${canonicalCategory}/${product.slug}` : undefined,
     image: product.imageLarge?.sourceUrl || product.image?.sourceUrl,
+    noIndex: region !== SEO_REGION,
   });
 }
 

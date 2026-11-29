@@ -13,11 +13,14 @@ interface HomeProps {
   params: Promise<{ region: string }>;
 }
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ params }: HomeProps): Promise<Metadata> {
+  const { region } = await params;
+
   return makeMetadata({
     title: DEFAULT_SEO_TITLE,
     description: DEFAULT_SEO_DESCRIPTION,
-    path: `/${SEO_REGION}`,
+    path: region === SEO_REGION ? `/${SEO_REGION}` : undefined,
+    noIndex: region !== SEO_REGION,
   });
 }
 

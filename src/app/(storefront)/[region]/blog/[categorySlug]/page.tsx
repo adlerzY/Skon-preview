@@ -70,7 +70,8 @@ export async function generateMetadata({ params }: BlogCategoryPageProps): Promi
   return makeMetadata({
     title: category.name,
     description: `آخرین اخبار و مقالات ${category.name} در وبلاگ Arena2Battle.`,
-    path: `/${SEO_REGION}/blog/${category.slug}`,
+    path: region === SEO_REGION ? `/${SEO_REGION}/blog/${category.slug}` : undefined,
+    noIndex: region !== SEO_REGION,
   });
 }
 

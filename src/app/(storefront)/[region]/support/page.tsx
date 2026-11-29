@@ -6,11 +6,14 @@ interface SupportRoutePageProps {
   params: Promise<{ region: string }>;
 }
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ params }: SupportRoutePageProps): Promise<Metadata> {
+  const { region } = await params;
+
   return makeMetadata({
     title: "پشتیبانی",
     description: "ارتباط با پشتیبانی Arena2Battle برای سفارش‌ها، تحویل و مشکلات فنی.",
-    path: `/${SEO_REGION}/support`,
+    path: region === SEO_REGION ? `/${SEO_REGION}/support` : undefined,
+    noIndex: region !== SEO_REGION,
   });
 }
 

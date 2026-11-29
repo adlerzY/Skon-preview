@@ -155,7 +155,7 @@ async function CategoryJsonLd({
 export async function generateMetadata({
   params,
 }: CategoryPageProps): Promise<Metadata> {
-  const { categorySlug } = await params;
+  const { categorySlug, region } = await params;
   const category = await getCategoryShell(categorySlug);
 
   if (!category) {
@@ -179,7 +179,8 @@ export async function generateMetadata({
     description:
       fromTerm ||
       `خرید ${category.name} با قیمت روز، تحویل سریع و پشتیبانی هر روز هفته. مشاهده تمام محصولات ${category.name} در Arena2Battle.`,
-    path: `/${SEO_REGION}/${category.slug}`,
+    path: region === SEO_REGION ? `/${SEO_REGION}/${category.slug}` : undefined,
+    noIndex: region !== SEO_REGION,
   });
 }
 

@@ -22,7 +22,7 @@ interface PostPageProps {
 }
 
 export async function generateMetadata({ params }: PostPageProps): Promise<Metadata> {
-  const { postSlug } = await params;
+  const { region, postSlug } = await params;
   const post = await getPostDetail(postSlug);
 
   if (!post) {
@@ -39,8 +39,9 @@ export async function generateMetadata({ params }: PostPageProps): Promise<Metad
   return makeMetadata({
     title: post.title,
     description: post.excerpt,
-    path: `/${SEO_REGION}/blog/${canonicalSlug}/${post.slug}`,
+    path: region === SEO_REGION ? `/${SEO_REGION}/blog/${canonicalSlug}/${post.slug}` : undefined,
     image: post.featuredImage?.node?.sourceUrl,
+    noIndex: region !== SEO_REGION,
     type: "article",
     publishedTime: post.date,
     modifiedTime: post.modified ?? post.date,
