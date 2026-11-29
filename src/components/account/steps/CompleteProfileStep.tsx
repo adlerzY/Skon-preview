@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { DEFAULT_REGION } from "@/lib/regions";
 import { notifyAuthStateChanged } from "@/components/Header/HeaderViewerProvider";
 import { Loader2, User, Mail } from "lucide-react";
 
@@ -19,10 +21,16 @@ export default function CompleteProfileStep({
   const [email, setEmail] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+
+    if (!acceptedTerms) {
+      setError("برای ساخت حساب باید قوانین و مقررات را بپذیرید");
+      return;
+    }
 
     if (displayName.trim().length < 2) {
       setError("نام نمایشی را کامل وارد کنید");
@@ -109,6 +117,25 @@ export default function CompleteProfileStep({
           />
         </div>
       </div>
+
+      <label className="flex cursor-pointer select-none items-start gap-2.5">
+        <input
+          type="checkbox"
+          checked={acceptedTerms}
+          onChange={(e) => setAcceptedTerms(e.target.checked)}
+          className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-brand-blue"
+        />
+        <span className="text-xs leading-6 text-brand-m_khonsa">
+          <Link
+            href={`/${DEFAULT_REGION}/terms`}
+            target="_blank"
+            className="font-bold text-brand-blue hover:text-white"
+          >
+            قوانین و مقررات
+          </Link>{" "}
+          آرنا2بتل را خوانده‌ام و می‌پذیرم
+        </span>
+      </label>
 
       <button
         type="submit"

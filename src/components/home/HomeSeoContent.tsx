@@ -1,4 +1,3 @@
-
 import Link from "next/link";
 import { getHeaderPublicNavigationData } from "@/lib/graphql";
 
@@ -8,10 +7,7 @@ export default async function HomeSeoContent({ region }: { region: string }) {
   }));
 
   return (
-    <section
-      className="cv-auto mt-12 w-full border-t border-brand-surface_hover pt-8"
-      dir="rtl"
-    >
+    <section className="mt-8 w-full" dir="rtl">
       <details className="group overflow-hidden rounded-xl border border-brand-surface_hover bg-brand-surface/30">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-4 transition-colors hover:bg-brand-surface/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue md:px-5 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">

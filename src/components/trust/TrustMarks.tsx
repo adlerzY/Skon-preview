@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { ImgHTMLAttributes } from "react";
 
 interface TrustMarksProps {
@@ -19,6 +20,11 @@ const ENAMAD_IMAGE_ATTRIBUTES: ImgHTMLAttributes<HTMLImageElement> & {
   code: ENAMAD_CODE,
 };
 
+const PAYMENT_LOGOS = [
+  { src: "/images/trust/zarinpal.webp", alt: "زرین‌پال" },
+  { src: "/images/trust/aqayepardakht.webp", alt: "آقای پرداخت" },
+];
+
 export default function TrustMarks({
   variant = "footer",
   className = "",
@@ -28,6 +34,8 @@ export default function TrustMarks({
   const markSize = isFooter
     ? "w-[64px] h-[64px]"
     : "w-[82px] h-[82px]";
+
+  const sizes = isFooter ? "64px" : "82px";
 
   return (
     <div
@@ -52,15 +60,20 @@ export default function TrustMarks({
         />
       </a>
 
-      <div
-        aria-hidden="true"
-        className={`${markSize} shrink-0 border border-brand-surface_hover bg-brand-surface/50`}
-      />
-
-      <div
-        aria-hidden="true"
-        className={`${markSize} shrink-0 border border-brand-surface_hover bg-brand-surface/50`}
-      />
+      {PAYMENT_LOGOS.map((logo) => (
+        <div
+          key={logo.src}
+          className={`${markSize} relative shrink-0 overflow-hidden border border-brand-surface_hover bg-white`}
+        >
+          <Image
+            src={logo.src}
+            alt={logo.alt}
+            fill
+            sizes={sizes}
+            className="object-contain p-2"
+          />
+        </div>
+      ))}
     </div>
   );
 }

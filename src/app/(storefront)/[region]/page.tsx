@@ -29,7 +29,7 @@ export default async function Home({ params }: HomeProps) {
   const isSeoRegion = region === SEO_REGION;
 
   return (
-    <main className="container mx-auto px-6 max-w-site pb-12">
+    <main className="container mx-auto px-6 max-w-site pb-0">
       {isSeoRegion && <JsonLd data={[websiteSchema(), organizationSchema()]} />}
 
       <h1 className="sr-only">آرنا2بتل | خرید بازی، گیفت کارت و خدمات گیمینگ</h1>

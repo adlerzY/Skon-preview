@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { DEFAULT_REGION } from "@/lib/regions";
 import { Loader2, Phone } from "lucide-react";
 
 export default function PhoneStep({
@@ -54,9 +56,14 @@ export default function PhoneStep({
       )}
 
       <div className="flex flex-col gap-1.5">
-        <label className="text-xs font-bold text-brand-surface_m">شماره موبایل</label>
+        <label className="text-xs font-bold text-brand-surface_m">
+          شماره موبایل
+        </label>
         <div className="relative">
-          <Phone size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-surface_m" />
+          <Phone
+            size={16}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-surface_m"
+          />
           <input
             type="tel"
             inputMode="numeric"
@@ -90,6 +97,18 @@ export default function PhoneStep({
         {isLoading && <Loader2 size={16} className="animate-spin" />}
         {isLoading ? "در حال ارسال کد..." : "دریافت کد تأیید"}
       </button>
+
+      <p className="text-center text-[11px] leading-6 text-brand-surface_m">
+        با ادامه،{" "}
+        <Link
+          href={`/${DEFAULT_REGION}/terms`}
+          target="_blank"
+          className="font-bold text-brand-blue hover:text-white"
+        >
+          قوانین و مقررات
+        </Link>{" "}
+        را می‌پذیرید.
+      </p>
     </form>
   );
 }

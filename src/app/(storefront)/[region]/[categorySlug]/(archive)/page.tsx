@@ -20,6 +20,8 @@ import {
 } from "@/lib/seo/site";
 import { ProductGridSkeleton } from "@/components/home/HomeSkeletons";
 
+const NEW_PRODUCT_WINDOW_MS = 15 * 24 * 60 * 60 * 1000;
+
 interface CategoryPageProps {
   params: Promise<{ categorySlug: string; region: string }>;
 }
@@ -65,11 +67,20 @@ async function CategoryProductGroups({
     }
   }
 
+  const now = Date.now();
+
   const groupedProducts = subcategories
-    .map((subcat: any) => ({
-      ...subcat,
-      products: groupedMap.get(subcat.slug) ?? [],
-    }))
+    .map((subcat: any) => {
+      const products = groupedMap.get(subcat.slug) ?? [];
+      const newCount = products.reduce((count: number, product: any) => {
+        const time = product.date ? new Date(product.date).getTime() : 0;
+        return time > 0 && now - time < NEW_PRODUCT_WINDOW_MS
+          ? count + 1
+          : count;
+      }, 0);
+
+      return { ...subcat, products, newCount };
+    })
     .filter((group: any) => group.products.length > 0);
 
   return (
@@ -79,7 +90,7 @@ async function CategoryProductGroups({
       )}
 
       {standaloneProducts.length > 0 && (
-        <div className="mt-8">
+        <div className="mt-3">
           <DynamicProductGrid
             products={standaloneProducts}
             activeRegion={region}
@@ -88,12 +99,12 @@ async function CategoryProductGroups({
       )}
 
       {groupedProducts.length > 0 && (
-        <div className="mt-8">
+        <div className="mt-2">
           {groupedProducts.map((group: any) => (
             <div
               key={group.id}
               id={`subcat-${group.slug}`}
-              className="scroll-mt-36 my-12"
+              className="scroll-mt-36 my-6"
             >
               <DynamicProductGrid
                 title={group.name}
@@ -255,15 +266,13 @@ export default async function CategoryArchivePage({
         }
       />
 
-      <header className="mt-8">
-        <h1 className="text-2xl md:text-3xl font-black text-white">
-          خرید {name}
-        </h1>
+      <header className="sr-only">
+        <h1>خرید {name}</h1>
       </header>
 
       <Suspense
         fallback={
-          <div className="mt-8">
+          <div className="mt-3">
             <ProductGridSkeleton />
           </div>
         }
