@@ -26,6 +26,13 @@ export interface SeoBlogPostIndexItem {
   categories: Array<{ slug: string; name: string; parent?: { slug: string; name: string } | null }>;
 }
 
+export interface SeoProductIndexItem {
+  slug: string;
+  modified?: string | null;
+  image?: string | null;
+  categories: Array<{ slug: string; name: string }>;
+}
+
 async function loadProductIndex() {
   const items: SeoProductIndexItem[] = [];
   let after: string | null = null;
@@ -39,6 +46,8 @@ async function loadProductIndex() {
             pageInfo { hasNextPage endCursor }
             nodes {
               slug
+              modified
+              image { sourceUrl(size: LARGE) }
               ... on Product {
                 productCategories(first: 20) {
                   nodes { slug name }
@@ -81,7 +90,12 @@ async function loadProductIndex() {
         .filter((category: any) => typeof category?.slug === "string" && category.slug)
         .map((category: any) => ({ slug: category.slug, name: category.name || category.slug }));
       if (categories.length === 0) continue;
-      items.push({ slug: product.slug, categories });
+      items.push({
+        slug: product.slug,
+        modified: product.modified ?? null,
+        image: product.image?.sourceUrl ?? null,
+        categories,
+      });
     }
 
     const pageInfo = data.products?.pageInfo;

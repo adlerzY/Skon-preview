@@ -17,13 +17,11 @@ async function BlogArchivePosts({ region }: { region: string }) {
   return <BlogArchiveClient initialPosts={posts} initialPageInfo={pageInfo} region={region} />;
 }
 
-export async function generateMetadata({ params }: BlogPageProps): Promise<Metadata> {
-  const { region } = await params;
+export async function generateMetadata(): Promise<Metadata> {
   return makeMetadata({
     title: "اخبار و مقالات گیمینگ",
     description: "آخرین اخبار، آموزش‌ها و راهنماهای گیمینگ در وبلاگ Arena2Battle.",
-    path: region === SEO_REGION ? `/${SEO_REGION}/blog` : undefined,
-    noIndex: region !== SEO_REGION,
+    path: `/${SEO_REGION}/blog`,
   });
 }
 

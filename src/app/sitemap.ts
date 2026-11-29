@@ -4,15 +4,32 @@ import { absoluteUrl, SEO_REGION, selectSeoCategory } from "@/lib/seo/site";
 
 export const dynamic = "force-dynamic";
 
+function toDate(value?: string | null): Date | undefined {
+  if (!value) return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+function latest(dates: Array<Date | undefined>): Date | undefined {
+  let result: Date | undefined;
+  for (const date of dates) {
+    if (date && (!result || date > result)) result = date;
+  }
+  return result;
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const data = await getSeoSitemapData().catch(() => null);
+
+  const latestProduct = latest((data?.products ?? []).map((product) => toDate(product.modified)));
+  const latestPost = latest((data?.blogPosts ?? []).map((post) => toDate(post.modified ?? post.date)));
+
   const entries: MetadataRoute.Sitemap = [
-    { url: absoluteUrl(`/${SEO_REGION}`) },
-    { url: absoluteUrl(`/${SEO_REGION}/blog`) },
-    { url: absoluteUrl(`/${SEO_REGION}/download`) },
+    { url: absoluteUrl(`/${SEO_REGION}`), lastModified: latest([latestProduct, latestPost]) },
+    { url: absoluteUrl(`/${SEO_REGION}/blog`), lastModified: latestPost },
     { url: absoluteUrl(`/${SEO_REGION}/support`) },
   ];
 
-  const data = await getSeoSitemapData().catch(() => null);
   if (!data) return entries;
 
   for (const category of data.productCategories) {
@@ -22,7 +39,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const product of data.products) {
     const categorySlug = selectSeoCategory(product.categories)?.slug;
     if (!categorySlug) continue;
-    entries.push({ url: absoluteUrl(`/${SEO_REGION}/${categorySlug}/${product.slug}`) });
+    entries.push({
+      url: absoluteUrl(`/${SEO_REGION}/${categorySlug}/${product.slug}`),
+      lastModified: toDate(product.modified),
+      ...(product.image ? { images: [absoluteUrl(product.image)] } : {}),
+    });
   }
 
   for (const category of data.blogCategories) {
@@ -35,7 +56,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const categorySlug = category.parent?.slug || category.slug;
     entries.push({
       url: absoluteUrl(`/${SEO_REGION}/blog/${categorySlug}/${post.slug}`),
-      lastModified: post.modified ? new Date(post.modified) : post.date ? new Date(post.date) : undefined,
+      lastModified: toDate(post.modified) ?? toDate(post.date),
     });
   }
 

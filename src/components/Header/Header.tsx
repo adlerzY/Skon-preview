@@ -39,6 +39,7 @@ export default async function Header({ activeRegion }: { activeRegion: string })
                   alt="Arena2Battle"
                   width={100}
                   height={40}
+                  unoptimized
                   className="h-10 w-auto object-contain"
                   style={{ width: "auto" }}
                 />

@@ -2,13 +2,22 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getCategoryShell, getCategoryProducts } from "@/lib/graphql";
+import type { ProductNode } from "@/lib/graphql";
 import CategoryHero from "@/components/Hero";
 import SubcategoryMenu from "@/components/ui/SubcategoryMenu";
 import DynamicProductGrid from "@/components/ProductGrid";
 import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import JsonLd from "@/components/seo/JsonLd";
-import { breadcrumbSchema } from "@/lib/seo/jsonld";
-import { makeMetadata, SEO_REGION } from "@/lib/seo/site";
+import {
+  breadcrumbSchema,
+  collectionPageSchema,
+} from "@/lib/seo/jsonld";
+import {
+  makeMetadata,
+  SEO_REGION,
+  selectSeoCategory,
+  stripHtml,
+} from "@/lib/seo/site";
 import { ProductGridSkeleton } from "@/components/home/HomeSkeletons";
 
 interface CategoryPageProps {
@@ -99,10 +108,54 @@ async function CategoryProductGroups({
   );
 }
 
+async function CategoryJsonLd({
+  name,
+  description,
+  path,
+  productsPromise,
+}: {
+  name: string;
+  description?: string;
+  path: string;
+  productsPromise: Promise<ProductNode[]>;
+}) {
+  const products = await productsPromise;
+
+  const items = products
+    .slice(0, 30)
+    .map((product) => {
+      const slug = selectSeoCategory(
+        product.productCategories?.nodes
+      )?.slug;
+
+      return slug
+        ? {
+            name: product.name,
+            path: `/${SEO_REGION}/${slug}/${product.slug}`,
+          }
+        : null;
+    })
+    .filter(
+      (item): item is { name: string; path: string } =>
+        item !== null,
+    );
+
+  return (
+    <JsonLd
+      data={collectionPageSchema({
+        name,
+        description,
+        path,
+        items,
+      })}
+    />
+  );
+}
+
 export async function generateMetadata({
   params,
 }: CategoryPageProps): Promise<Metadata> {
-  const { categorySlug, region } = await params;
+  const { categorySlug } = await params;
   const category = await getCategoryShell(categorySlug);
 
   if (!category) {
@@ -119,14 +172,14 @@ export async function generateMetadata({
     };
   }
 
+  const fromTerm = stripHtml(category.description);
+
   return makeMetadata({
-    title: `خرید ${category.name}`,
-    description: `مشاهده و خرید محصولات ${category.name} در Arena2Battle.`,
-    path:
-      region === SEO_REGION
-        ? `/${SEO_REGION}/${category.slug}`
-        : undefined,
-    noIndex: region !== SEO_REGION,
+    title: `خرید ${category.name} | قیمت روز`,
+    description:
+      fromTerm ||
+      `خرید ${category.name} با قیمت روز، تحویل سریع و پشتیبانی هر روز هفته. مشاهده تمام محصولات ${category.name} در Arena2Battle.`,
+    path: `/${SEO_REGION}/${category.slug}`,
   });
 }
 
@@ -144,22 +197,34 @@ export default async function CategoryArchivePage({
 
   const { name, banners } = category;
   const canonicalPath = `/${SEO_REGION}/${category.slug}`;
+  const plainDescription = stripHtml(category.description);
 
   return (
     <main className="container mx-auto px-6 max-w-site pb-12">
       {region === SEO_REGION && (
-        <JsonLd
-          data={breadcrumbSchema([
-            {
-              name: "فروشگاه",
-              url: `/${SEO_REGION}`,
-            },
-            {
-              name,
-              url: canonicalPath,
-            },
-          ])}
-        />
+        <>
+          <JsonLd
+            data={breadcrumbSchema([
+              {
+                name: "فروشگاه",
+                url: `/${SEO_REGION}`,
+              },
+              {
+                name,
+                url: canonicalPath,
+              },
+            ])}
+          />
+
+          <Suspense fallback={null}>
+            <CategoryJsonLd
+              name={`خرید ${name}`}
+              description={plainDescription || undefined}
+              path={canonicalPath}
+              productsPromise={productsPromise}
+            />
+          </Suspense>
+        </>
       )}
 
       <Breadcrumbs
@@ -189,6 +254,12 @@ export default async function CategoryArchivePage({
         }
       />
 
+      <header className="mt-8">
+        <h1 className="text-2xl md:text-3xl font-black text-white">
+          خرید {name}
+        </h1>
+      </header>
+
       <Suspense
         fallback={
           <div className="mt-8">
@@ -202,6 +273,21 @@ export default async function CategoryArchivePage({
           productsPromise={productsPromise}
         />
       </Suspense>
+
+      {category.description && (
+        <section className="cv-auto mt-12 border-t border-brand-surface_hover pt-6">
+          <h2 className="mb-3 text-lg font-black text-white">
+            درباره {name}
+          </h2>
+
+          <div
+            className="prose max-w-none"
+            dangerouslySetInnerHTML={{
+              __html: category.description,
+            }}
+          />
+        </section>
+      )}
     </main>
   );
 }

@@ -3,9 +3,10 @@ import type { Metadata, Viewport } from "next";
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://arena2battle.com").replace(/\/+$/, "");
 export const SITE_NAME = "Arena2Battle";
 export const SITE_NAME_FA = "آرنا2بتل";
-export const DEFAULT_SEO_TITLE = "Arena2Battle — فروشگاه گیم";
-export const DEFAULT_SEO_DESCRIPTION = "فروشگاه تخصصی بازی، گیفت‌کارت و خدمات گیمینگ با تحویل آنی و پشتیبانی.";
-export const DEFAULT_OG_DESCRIPTION = "خرید بازی، گیفت‌کارت و خدمات گیمینگ از Arena2Battle.";
+export const DEFAULT_SEO_TITLE = "آرنا2بتل | Arena2Battle - خرید بازی، گیفت کارت و خدمات گیمینگ";
+export const DEFAULT_SEO_DESCRIPTION = "فروشگاه تخصصی خرید بازی، گیفت‌کارت و خدمات گیمینگ با تحویل سریع، قیمت روز و پشتیبانی هر روز هفته. خرید امن از آرنا2بتل.";
+export const DEFAULT_OG_DESCRIPTION = "خرید بازی، گیفت‌کارت و خدمات گیمینگ از Arena2Battle با تحویل سریع و پشتیبانی.";
+export const DEFAULT_OG_IMAGE = "/images/og-default.jpg";
 export const SEO_REGION = "eu";
 
 export function selectSeoCategory<T extends { slug?: string | null }>(
@@ -47,29 +48,69 @@ export function makeDescription(value: string | null | undefined, fallback = DEF
   const cleaned = stripHtml(value);
   if (!cleaned) return fallback;
   if (cleaned.length <= 160) return cleaned;
-  return `${cleaned.slice(0, 157).trimEnd()}...`;
+  const cut = cleaned.slice(0, 157);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > 100 ? cut.slice(0, lastSpace) : cut).trimEnd()}...`;
 }
 
-export function makeMetadata({
-  title,
-  description,
-  path,
-  image,
-  noIndex = false,
-}: {
+interface MakeMetadataInput {
   title: string;
   description?: string | null;
   path?: string;
   image?: string | null;
   noIndex?: boolean;
-}): Metadata {
-  const fullTitle = title.includes("Arena2Battle") ? title : `${title} | ${SITE_NAME}`;
+  type?: "website" | "article";
+  publishedTime?: string | null;
+  modifiedTime?: string | null;
+  authors?: string[];
+  section?: string | null;
+  tags?: string[];
+}
+
+export function makeMetadata(input: MakeMetadataInput): Metadata {
+  const {
+    title,
+    description,
+    path,
+    image,
+    noIndex = false,
+    type = "website",
+    publishedTime,
+    modifiedTime,
+    authors,
+    section,
+    tags,
+  } = input;
+
+  const fullTitle = title.includes(SITE_NAME) ? title : `${title} | ${SITE_NAME}`;
   const canonical = path ? absoluteUrl(path) : undefined;
   const resolvedDescription = makeDescription(description, DEFAULT_SEO_DESCRIPTION);
-  const resolvedImage = image ? absoluteUrl(image) : null;
+  const resolvedImage = absoluteUrl(image || DEFAULT_OG_IMAGE);
+
+  const shared = {
+    locale: "fa_IR",
+    siteName: SITE_NAME,
+    title: fullTitle,
+    description: resolvedDescription,
+    images: [{ url: resolvedImage, alt: title }],
+    ...(canonical ? { url: canonical } : {}),
+  };
+
+  const openGraph: Metadata["openGraph"] =
+    type === "article"
+      ? {
+          ...shared,
+          type: "article",
+          ...(publishedTime ? { publishedTime } : {}),
+          ...(modifiedTime ? { modifiedTime } : {}),
+          ...(authors?.length ? { authors } : {}),
+          ...(section ? { section } : {}),
+          ...(tags?.length ? { tags } : {}),
+        }
+      : { ...shared, type: "website" };
 
   return {
-    title: fullTitle,
+    title: { absolute: fullTitle },
     description: resolvedDescription,
     ...(canonical ? { alternates: { canonical } } : {}),
     robots: noIndex
@@ -81,22 +122,20 @@ export function makeMetadata({
       : {
           index: true,
           follow: true,
-          googleBot: { index: true, follow: true },
+          googleBot: {
+            index: true,
+            follow: true,
+            "max-image-preview": "large",
+            "max-snippet": -1,
+            "max-video-preview": -1,
+          },
         },
-    openGraph: {
-      type: "website",
-      locale: "fa_IR",
-      siteName: SITE_NAME,
-      title: fullTitle,
-      description: resolvedDescription,
-      ...(canonical ? { url: canonical } : {}),
-      ...(resolvedImage ? { images: [{ url: resolvedImage }] } : {}),
-    },
+    openGraph,
     twitter: {
-      card: resolvedImage ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: fullTitle,
       description: resolvedDescription,
-      ...(resolvedImage ? { images: [resolvedImage] } : {}),
+      images: [resolvedImage],
     },
   };
 }

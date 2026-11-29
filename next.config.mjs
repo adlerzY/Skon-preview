@@ -1,3 +1,4 @@
+
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -11,6 +12,10 @@ if (process.env.ANALYZE === 'true') {
   }
 }
 
+const noIndexHeaders = [
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+];
+
 const nextConfig = {
   poweredByHeader: false,
   compress: true,
@@ -23,7 +28,7 @@ const nextConfig = {
 
     imageSizes: [16, 24, 32, 48, 64, 86, 96, 108, 128, 256, 384],
 
-    qualities: [60, 65, 70, 75, 80, 82, 85, 86, 90],
+    qualities: [60, 65, 70, 75, 80, 82, 85, 86, 90, 95, 100],
 
     minimumCacheTTL: 60 * 60 * 24 * 30,
 
@@ -59,6 +64,13 @@ const nextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
       },
+
+      { source: '/api/:path*', headers: noIndexHeaders },
+      { source: '/admin/:path*', headers: noIndexHeaders },
+      { source: '/admin-login', headers: noIndexHeaders },
+      { source: '/my-account/:path*', headers: noIndexHeaders },
+      { source: '/cart', headers: noIndexHeaders },
+
       {
         source: '/:dir(images|avatars)/:path*',
         headers: [

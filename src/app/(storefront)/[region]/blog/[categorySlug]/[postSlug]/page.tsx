@@ -1,3 +1,4 @@
+
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Image from "next/image";
@@ -21,7 +22,7 @@ interface PostPageProps {
 }
 
 export async function generateMetadata({ params }: PostPageProps): Promise<Metadata> {
-  const { region, postSlug } = await params;
+  const { postSlug } = await params;
   const post = await getPostDetail(postSlug);
 
   if (!post) {
@@ -38,9 +39,14 @@ export async function generateMetadata({ params }: PostPageProps): Promise<Metad
   return makeMetadata({
     title: post.title,
     description: post.excerpt,
-    path: region === SEO_REGION ? `/${SEO_REGION}/blog/${canonicalSlug}/${post.slug}` : undefined,
+    path: `/${SEO_REGION}/blog/${canonicalSlug}/${post.slug}`,
     image: post.featuredImage?.node?.sourceUrl,
-    noIndex: region !== SEO_REGION,
+    type: "article",
+    publishedTime: post.date,
+    modifiedTime: post.modified ?? post.date,
+    authors: post.author?.node?.name ? [post.author.node.name] : undefined,
+    section: mainCategory?.name,
+    tags: (post.tags?.nodes ?? []).map((tag: any) => tag.name),
   });
 }
 
@@ -72,7 +78,11 @@ export default async function BlogPostPage({ params }: PostPageProps) {
               url: canonicalPath,
               image: featuredImageUrl,
               datePublished: post.date,
+              dateModified: post.modified ?? post.date,
               authorName: post.author?.node?.name,
+              section: mainCategory?.name,
+              keywords: postTags.map((tag: any) => tag.name),
+              wordCount: stripHtml(post.content).split(/\s+/).filter(Boolean).length,
             }),
             breadcrumbSchema([
               { name: "فروشگاه", url: `/${SEO_REGION}` },
@@ -96,7 +106,7 @@ export default async function BlogPostPage({ params }: PostPageProps) {
               alt={post.title}
               fill
               preload
-              quality={75}
+              quality={95}
               sizes="100vw"
               className="object-cover"
             />
@@ -104,11 +114,36 @@ export default async function BlogPostPage({ params }: PostPageProps) {
         )}
 
         <div className="mb-6 md:mb-8 flex flex-col gap-3">
-          <h1 className="text-xl sm:text-2xl md:text-4xl font-bold text-brand-blue leading-tight">{post.title}</h1>
+          <h1 className="text-xl sm:text-2xl md:text-4xl font-bold text-brand-blue leading-tight">
+            {post.title}
+          </h1>
+
           <div className="flex flex-wrap gap-3 text-xs sm:text-sm text-brand-m_khonsa">
-            {post.author?.node?.name && <span>نویسنده: <span className="text-white">{post.author.node.name}</span></span>}
-            {post.date && <span>تاریخ: <span className="text-white">{new Date(post.date).toLocaleDateString("fa-IR")}</span></span>}
+            {post.author?.node?.name && (
+              <span>
+                نویسنده: <span className="text-white">{post.author.node.name}</span>
+              </span>
+            )}
+
+            {post.date && (
+              <span>
+                تاریخ:{" "}
+                <span className="text-white">
+                  {new Date(post.date).toLocaleDateString("fa-IR")}
+                </span>
+              </span>
+            )}
+
+            {post.modified && post.modified !== post.date && (
+              <span>
+                آخرین بروزرسانی:{" "}
+                <span className="text-white">
+                  {new Date(post.modified).toLocaleDateString("fa-IR")}
+                </span>
+              </span>
+            )}
           </div>
+
           {postTags.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {postTags.map((tag: any) => (
@@ -150,7 +185,11 @@ export default async function BlogPostPage({ params }: PostPageProps) {
 
           <aside className="order-3 lg:col-span-3 min-w-0">
             <Suspense fallback={<RelatedNewsPanelSkeleton />}>
-              <RelatedNewsPanelAsync region={region} category={category} excludeId={post.databaseId} />
+              <RelatedNewsPanelAsync
+                region={region}
+                category={category}
+                excludeId={post.databaseId}
+              />
             </Suspense>
           </aside>
         </div>

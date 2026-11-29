@@ -1,6 +1,7 @@
 import type { ProductHeroData, ProductNode, ProductPricing } from "@/lib/graphql";
 import JsonLd from "@/components/seo/JsonLd";
 import { productSchema } from "@/lib/seo/jsonld";
+import { selectSeoCategory } from "@/lib/seo/site";
 
 export default async function ProductJsonLd({
   product,
@@ -20,5 +21,7 @@ export default async function ProductJsonLd({
     isAvailableInRegion: pricing?.isAvailableInRegion,
   } as ProductNode;
 
-  return <JsonLd data={productSchema(enriched, canonicalPath)} />;
+  const categoryName = selectSeoCategory(product.productCategories?.nodes)?.name;
+
+  return <JsonLd data={productSchema(enriched, canonicalPath, categoryName)} />;
 }

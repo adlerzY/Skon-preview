@@ -299,6 +299,7 @@ const CATEGORY_SHELL_QUERY = `
       name
       slug
       count
+      description
       banners { ...BannerFields }
       children(where: { hideEmpty: true }, first: 50) {
         nodes { id databaseId name slug count }
@@ -343,6 +344,7 @@ async function loadCategoryShell(slug: string) {
 
       return {
         ...category,
+        description: sanitizeHtml(category.description) ?? "",
         banners: safeBannerUrls(category.banners ?? []),
       };
     },
@@ -455,6 +457,7 @@ async function loadPostDetail(slug: string) {
               content
               excerpt
               date
+              modified
               commentsCount
               averageRating
               ratingCount

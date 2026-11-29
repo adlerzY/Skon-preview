@@ -10,6 +10,7 @@ import ProductReviewsSection from "@/components/ProductReviewsSection";
 import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import JsonLd from "@/components/seo/JsonLd";
 import { breadcrumbSchema } from "@/lib/seo/jsonld";
+import RelatedProducts from "@/components/product/RelatedProducts";
 import { makeMetadata, SEO_REGION, stripHtml, selectSeoCategory } from "@/lib/seo/site";
 
 export const revalidate = 120;
@@ -35,7 +36,10 @@ interface ProductPageProps {
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { region, categorySlug, productSlug } = await params;
-  const product = await getProductHero(productSlug);
+  const [product, pricing] = await Promise.all([
+    getProductHero(productSlug),
+    getProductPricing(productSlug, region),
+  ]);
 
   if (!product) {
     return {
@@ -46,14 +50,15 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
   const primaryCategory = selectSeoCategory(product.productCategories?.nodes);
   const canonicalCategory = primaryCategory?.slug || categorySlug;
-  const canonicalPath = `/${SEO_REGION}/${canonicalCategory}/${product.slug}`;
+  const price = pricing?.parsedPrice;
+  const priceText = typeof price === "number" && price > 0 ? ` قیمت از ${price.toLocaleString("fa-IR")} تومان.` : "";
+  const summary = stripHtml(product.shortDescription).slice(0, 100);
 
   return makeMetadata({
-    title: product.name,
-    description: stripHtml(product.shortDescription) || `خرید ${product.name} از Arena2Battle.`,
-    path: region === SEO_REGION ? canonicalPath : undefined,
+    title: `خرید ${product.name}`,
+    description: `خرید ${product.name} با تحویل سریع و پشتیبانی هر روز هفته.${priceText} ${summary}`.trim(),
+    path: `/${SEO_REGION}/${canonicalCategory}/${product.slug}`,
     image: product.imageLarge?.sourceUrl || product.image?.sourceUrl,
-    noIndex: region !== SEO_REGION,
   });
 }
 
@@ -116,7 +121,14 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
         <Suspense fallback={<ProductBodySkeleton />}>
           <ProductBodySection slug={productSlug} />
         </Suspense>
-
+<Suspense fallback={null}>
+  <RelatedProducts
+    region={region}
+    categorySlug={canonicalCategorySlug}
+    categoryName={categoryName}
+    excludeSlug={product.slug}
+  />
+</Suspense>
         <div className="cv-auto">
           <ProductReviewsSection
             productId={product.databaseId}
