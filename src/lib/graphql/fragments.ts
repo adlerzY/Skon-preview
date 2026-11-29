@@ -8,7 +8,7 @@ export const PRODUCT_CARD_FIELDS = `
     shortNotify
 
     image {
-      sourceUrl(size: MEDIUM)
+      sourceUrl(size: LARGE)
     }
 
     productCategories(first: 10) {
