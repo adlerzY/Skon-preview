@@ -61,7 +61,7 @@ export default async function BlogTagPage({ params }: BlogTagPageProps) {
   }
 
   return (
-    <main className="container mx-auto px-4 md:px-6 py-8 md:py-12 text-white max-w-site">
+    <main className="container mx-auto px-4 md:px-6 pt-2 pb-4 text-white max-w-site">
       <Breadcrumbs items={[{ label: "فروشگاه", href: `/${region}` }, { label: "وبلاگ", href: `/${region}/blog` }, { label: `#${tag.name}` }]} />
       <div className="mb-8">
         <span className="text-xs font-bold text-brand-m_khonsa">برچسب</span>

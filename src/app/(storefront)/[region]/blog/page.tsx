@@ -33,7 +33,7 @@ export default async function BlogArchivePage({ params }: BlogPageProps) {
   const isSeoRegion = region === SEO_REGION;
 
   return (
-    <main className="container mx-auto px-6 py-12 text-white max-w-site">
+    <main className="container mx-auto px-6 pt-2 pb-4 text-white max-w-site">
       {isSeoRegion && (
         <JsonLd data={breadcrumbSchema([
           { name: "فروشگاه", url: `/${SEO_REGION}` },

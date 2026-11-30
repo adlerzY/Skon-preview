@@ -18,7 +18,7 @@ function PostRowShell() {
 
 export function BlogArchiveLoadingShell() {
   return (
-    <main className="container mx-auto px-6 py-12 max-w-site" aria-hidden="true">
+    <main className="container mx-auto px-6 pt-2 pb-4 max-w-site" aria-hidden="true">
       <SurfaceLine className="h-8 w-64" />
       <SurfaceLine className="h-4 w-40 mt-3" />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8 mb-8">
@@ -33,7 +33,7 @@ export function BlogArchiveLoadingShell() {
 
 export function BlogCategoryLoadingShell() {
   return (
-    <main className="container mx-auto px-4 md:px-6 py-8 md:py-12 max-w-site" aria-hidden="true">
+    <main className="container mx-auto px-4 md:px-6 pt-2 pb-4 max-w-site" aria-hidden="true">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
           <SurfaceLine className="h-8 w-56" />
@@ -54,7 +54,7 @@ export function BlogCategoryLoadingShell() {
 export function BlogPostLoadingShell() {
   return (
     <div className="w-full" aria-hidden="true">
-      <div className="container mx-auto max-w-site px-4 md:px-6 pt-3 pb-8 md:pb-12">
+      <div className="container mx-auto max-w-site px-4 md:px-6 pt-3 pb-2 md:pb-4">
         <div className="mb-6 md:mb-8 aspect-[16/9] max-h-[360px] w-full bg-brand-surface sm:max-h-[440px] lg:max-h-[520px]" />
         <div className="mb-6 md:mb-8 flex flex-col gap-3">
           <SurfaceLine className="h-8 w-3/4" />
@@ -81,7 +81,7 @@ export function BlogPostLoadingShell() {
 
 export function BlogTagLoadingShell() {
   return (
-    <main className="container mx-auto px-4 md:px-6 py-8 md:py-12 max-w-site" aria-hidden="true">
+    <main className="container mx-auto px-4 md:px-6 pt-2 pb-4 max-w-site" aria-hidden="true">
       <SurfaceLine className="h-3 w-16" />
       <SurfaceLine className="h-8 w-40 mt-2 mb-8" />
       <div className="flex flex-col gap-4">

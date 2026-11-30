@@ -15,13 +15,13 @@ export default function SubcategoryMenu({ subcategories }: SubcategoryMenuProps)
   return (
     <nav
       aria-label="زیردسته‌ها"
-      className="sticky top-[80px] z-40 mb-1 mt-3 flex w-full items-stretch gap-x-1 overflow-x-auto bg-transparent scrollbar-hide md:flex-wrap md:overflow-visible"
+      className="sticky top-0 lg:top-[80px] z-40 mb-1 mt-3 flex w-full items-stretch gap-x-1 overflow-x-auto bg-brand-bg scrollbar-hide md:flex-wrap md:overflow-visible"
     >
       {subcategories.map((sub) => (
         <a
           key={sub.id}
           href={`#subcat-${sub.slug}`}
-          className="relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-none border-b-[3px] border-brand-surface_hover px-2 py-2.5 text-sm font-bold text-brand-m_khonsa transition-colors hover:border-brand-blue hover:text-white focus-visible:border-brand-blue focus-visible:text-white focus-visible:outline-none"
+          className="relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-none border-b-[3px] border-brand-surface_hover px-3 py-3 text-base font-bold text-brand-m_khonsa transition-colors hover:border-brand-blue hover:text-white focus-visible:border-brand-blue focus-visible:text-white focus-visible:outline-none"
         >
           {sub.name}
           {sub.newCount ? (

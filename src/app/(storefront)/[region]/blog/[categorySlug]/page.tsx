@@ -99,7 +99,7 @@ export default async function BlogCategoryPage({ params }: BlogCategoryPageProps
   const breadcrumbUrl = `/${region}/blog/${category.slug}`;
 
   return (
-    <main className="container mx-auto px-4 md:px-6 py-8 md:py-12 text-white max-w-site">
+    <main className="container mx-auto px-4 md:px-6 pt-2 pb-4 text-white max-w-site">
       {region === SEO_REGION && (
         <JsonLd data={breadcrumbSchema([
           { name: "فروشگاه", url: `/${SEO_REGION}` },
