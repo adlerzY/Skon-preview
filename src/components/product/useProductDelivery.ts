@@ -86,6 +86,7 @@ interface UseProductDeliveryArgs {
   selectedAttrs: Record<string, string>;
   groupedAttributes: { name: string; values: unknown[] }[];
   regionInfo: { name: string; value: string } | null;
+  fallbackImage: string | null;
 }
 
 export function useProductDelivery({
@@ -95,6 +96,7 @@ export function useProductDelivery({
   selectedAttrs,
   groupedAttributes,
   regionInfo,
+  fallbackImage,
 }: UseProductDeliveryArgs) {
   const { addToCart, isCartFull } = useCart();
   const { showToast } = useToast();
@@ -180,7 +182,7 @@ export function useProductDelivery({
       productId,
       variationId: variationIdValue,
       name: productName,
-      imageUrl: selectedVariation.imageUrl?.trim() || undefined,
+      imageUrl: selectedVariation.imageUrl?.trim() || fallbackImage || undefined,
       price: currentPrice,
       regularPrice: regularPrice ?? undefined,
       deliveryMethod: deliveryType,
@@ -243,6 +245,7 @@ export function useProductDelivery({
     isFormValid,
     handleAddToCart,
     isCartFull,
+    fallbackImage,
   };
 }
 

@@ -35,6 +35,8 @@ import {
   ADMIN_USER_QUERY,
   ADMIN_PRODUCTS_QUERY,
   ADMIN_PRODUCT_QUERY,
+  ADMIN_REVEAL_ORDER_CREDENTIALS_MUTATION,
+  ADMIN_SET_ORDER_ITEM_MESSAGE_MUTATION,
 } from "@/lib/graphql/admin";
 import { resolveAvatarUrl } from "@/lib/avatars";
 import type { AdminPermission } from "./permissions";
@@ -334,4 +336,6 @@ export const ADMIN_MUTATIONS = {
   assignCdKeys: ADMIN_ASSIGN_CDKEYS_MUTATION,
   assignCdKeyManually: ADMIN_ASSIGN_CDKEY_MANUALLY_MUTATION,
   revealCdKeys: ADMIN_REVEAL_CDKEYS_MUTATION,
+  revealOrderCredentials: ADMIN_REVEAL_ORDER_CREDENTIALS_MUTATION,
+  setOrderItemMessage: ADMIN_SET_ORDER_ITEM_MESSAGE_MUTATION,
 };

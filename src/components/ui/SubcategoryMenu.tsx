@@ -15,8 +15,7 @@ export default function SubcategoryMenu({ subcategories }: SubcategoryMenuProps)
   return (
     <nav
       aria-label="زیردسته‌ها"
-      className="sticky top-0 lg:top-[80px] z-40 mb-1 mt-3 flex w-full items-stretch gap-x-1 overflow-x-auto bg-brand-bg scrollbar-hide md:flex-wrap md:overflow-visible"
-    >
+      className="sticky top-0 lg:top-[80px] z-40 mb-1 flex w-full items-stretch gap-x-1 overflow-x-auto bg-brand-bg pt-2 lg:pt-3 scrollbar-hide md:flex-wrap md:overflow-visible"    >
       {subcategories.map((sub) => (
         <a
           key={sub.id}

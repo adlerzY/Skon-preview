@@ -22,11 +22,20 @@ import { faDateTime, faNumber } from "./format";
 import {
   DELIVERY_LABELS,
   FULFILLMENT_LABELS,
+  ITEM_FULFILLMENT_LABELS,
   ORDER_STATUS_LABELS,
   PAYMENT_LABELS,
   fulfillmentTone,
   orderStatusTone,
 } from "./labels";
+
+const CREDENTIAL_LABELS: Record<string, string> = {
+  email: "ایمیل اکانت",
+  password: "رمز عبور",
+  battletag: "بتل‌تگ",
+};
+const CREDENTIAL_ORDER = ["email", "password", "battletag"];
+const ITEM_STEPS = Object.keys(ITEM_FULFILLMENT_LABELS);
 
 interface OrderItem {
   databaseId: number;
@@ -37,6 +46,10 @@ interface OrderItem {
   deliveryMethod: string;
   deliveredQuantity: number;
   fulfillmentStatus: string;
+  credentialTypes: string[];
+  wipeAt: string | null;
+  credentialsWiped: boolean;
+  customerMessage: string | null;
 }
 
 interface Order {
@@ -68,6 +81,11 @@ export default function AdminOrderDetail({ order: initialOrder, id }: { order?: 
   const [manualKeys, setManualKeys] = useState<Record<number, string>>({});
   const [assignQty, setAssignQty] = useState<Record<number, number>>({});
   const [revealed, setRevealed] = useState<Record<number, string[]>>({});
+  const [credentials, setCredentials] = useState<Record<number, Array<{ type: string; value: string }>>>({});
+  const [secretVisible, setSecretVisible] = useState<Record<number, boolean>>({});
+  const [credBusy, setCredBusy] = useState<number | null>(null);
+  const [messages, setMessages] = useState<Record<number, string>>({});
+  const [messageBusy, setMessageBusy] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -207,6 +225,50 @@ export default function AdminOrderDetail({ order: initialOrder, id }: { order?: 
     }
   };
 
+  const revealCredentials = async (item: OrderItem) => {
+    if (!order) return;
+    setCredBusy(item.databaseId);
+    setError("");
+    try {
+      const data = await postOrder({ action: "revealCredentials", orderId: order.databaseId, itemId: item.databaseId });
+      const list = data?.adminRevealOrderCredentials?.credentials;
+      setCredentials((previous) => ({ ...previous, [item.databaseId]: Array.isArray(list) ? list : [] }));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "نمایش اطلاعات ورود انجام نشد");
+    } finally {
+      setCredBusy(null);
+    }
+  };
+
+  const hideCredentials = (itemId: number) => {
+    setCredentials((previous) => {
+      const next = { ...previous };
+      delete next[itemId];
+      return next;
+    });
+    setSecretVisible((previous) => ({ ...previous, [itemId]: false }));
+  };
+
+  const saveMessage = async (item: OrderItem) => {
+    if (!order) return;
+    const message = (messages[item.databaseId] ?? item.customerMessage ?? "").trim();
+    setMessageBusy(item.databaseId);
+    setError("");
+    try {
+      await postOrder({ action: "setItemMessage", orderId: order.databaseId, itemId: item.databaseId, message });
+      await reload();
+      setMessages((previous) => {
+        const next = { ...previous };
+        delete next[item.databaseId];
+        return next;
+      });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "ذخیره پیام انجام نشد");
+    } finally {
+      setMessageBusy(null);
+    }
+  };
+
   if (!order) {
     return (
       <AdminPage>
@@ -252,6 +314,8 @@ export default function AdminOrderDetail({ order: initialOrder, id }: { order?: 
               const canAssign = canWriteKeys && remaining > 0 && isPaid;
               const canReveal = canRevealKeys && remaining <= 0;
               const busy = cdkeyBusy === item.databaseId;
+              const shown = credentials[item.databaseId];
+              const draft = messages[item.databaseId] ?? item.customerMessage ?? "";
 
               return (
                 <div key={item.databaseId} className="border-b border-brand-surface_hover last:border-b-0">
@@ -269,17 +333,117 @@ export default function AdminOrderDetail({ order: initialOrder, id }: { order?: 
                       <AdminBadge tone={fulfillmentTone(item.fulfillmentStatus)}>
                         {FULFILLMENT_LABELS[item.fulfillmentStatus] ?? item.fulfillmentStatus}
                       </AdminBadge>
-                      {canFulfill && !isCode && item.fulfillmentStatus !== "completed" ? (
-                        <AdminButton
-                          variant="primary"
-                          onClick={() => void updateFulfillment(item.databaseId, "completed")}
-                          disabled={fulfillLoading === item.databaseId}
+                      {canFulfill && !isCode ? (
+                        <AdminSelect
+                          value={item.fulfillmentStatus}
+                          onChange={(event) => void updateFulfillment(item.databaseId, event.target.value)}
+                          disabled={fulfillLoading === item.databaseId || item.credentialsWiped}
+                          className="sm:w-[190px]"
                         >
-                          {fulfillLoading === item.databaseId ? "..." : "تکمیل تحویل"}
-                        </AdminButton>
+                          {Object.entries(ITEM_FULFILLMENT_LABELS).map(([value, label]) => (
+                            <option
+                              key={value}
+                              value={value}
+                              disabled={
+                                item.fulfillmentStatus !== "completed" &&
+                                ITEM_STEPS.indexOf(value) < ITEM_STEPS.indexOf(item.fulfillmentStatus)
+                              }
+                            >
+                              {label}
+                            </option>
+                          ))}
+                        </AdminSelect>
                       ) : null}
                     </div>
                   </div>
+
+                  {!isCode && isPaid ? (
+                    <div className="space-y-3 border-t border-brand-surface_hover px-4 py-3">
+                      {shown ? (
+                        shown.length > 0 ? (
+                          <div className="space-y-1.5">
+                            {[...shown]
+                              .sort((a, b) => CREDENTIAL_ORDER.indexOf(a.type) - CREDENTIAL_ORDER.indexOf(b.type))
+                              .map((entry) => {
+                                const masked = entry.type === "password" && !secretVisible[item.databaseId];
+                                return (
+                                  <div
+                                    key={entry.type}
+                                    className="flex items-center justify-between gap-3 rounded-[5px] border border-brand-zard/40 bg-brand-zard/10 px-3 py-2 text-[13px]"
+                                  >
+                                    <span className="shrink-0 text-brand-m_khonsa">{CREDENTIAL_LABELS[entry.type] ?? entry.type}</span>
+                                    <span className="flex min-w-0 items-center gap-3">
+                                      <span className="truncate text-brand-active" dir="ltr">
+                                        {masked ? "••••••••" : entry.value}
+                                      </span>
+                                      {entry.type === "password" ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => setSecretVisible((previous) => ({ ...previous, [item.databaseId]: !previous[item.databaseId] }))}
+                                          className="text-[12px] text-brand-blue hover:text-brand-active"
+                                        >
+                                          {secretVisible[item.databaseId] ? "پنهان" : "نمایش"}
+                                        </button>
+                                      ) : null}
+                                      <button
+                                        type="button"
+                                        onClick={() => void navigator.clipboard.writeText(entry.value).catch(() => {})}
+                                        className="text-[12px] text-brand-blue hover:text-brand-active"
+                                      >
+                                        کپی
+                                      </button>
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            <button
+                              type="button"
+                              onClick={() => hideCredentials(item.databaseId)}
+                              className="text-[12px] text-brand-m_khonsa hover:text-brand-active"
+                            >
+                              بستن اطلاعات ورود
+                            </button>
+                          </div>
+                        ) : (
+                          <p className="text-[12px] text-brand-m_khonsa">اطلاعات ورودی برای این آیتم ثبت نشده است.</p>
+                        )
+                      ) : item.credentialTypes.length > 0 ? (
+                        <AdminButton onClick={() => void revealCredentials(item)} disabled={credBusy === item.databaseId}>
+                          نمایش اطلاعات ورود
+                        </AdminButton>
+                      ) : (
+                        <p className="text-[12px] text-brand-m_khonsa">
+                          {item.credentialsWiped
+                            ? "اطلاعات ورود ۲۴ ساعت پس از تکمیل حذف شده است."
+                            : "اطلاعات ورودی برای این آیتم ثبت نشده است."}
+                        </p>
+                      )}
+
+                      {item.wipeAt && !item.credentialsWiped ? (
+                        <p className="text-[12px] text-brand-zard">
+                          اطلاعات ورود در {faDateTime(item.wipeAt)} حذف می‌شود؛ تا آن زمان می‌توانید وضعیت را برگردانید.
+                        </p>
+                      ) : null}
+
+                      {canFulfill ? (
+                        <div className="space-y-2 border-t border-brand-surface_hover pt-3">
+                          <AdminTextarea
+                            rows={2}
+                            maxLength={500}
+                            placeholder="پیام برای مشتری (مثلاً: رمز عبور اشتباه است، تیکت ثبت کنید)"
+                            value={draft}
+                            onChange={(event) => setMessages((previous) => ({ ...previous, [item.databaseId]: event.target.value }))}
+                          />
+                          <AdminButton
+                            onClick={() => void saveMessage(item)}
+                            disabled={messageBusy === item.databaseId || draft.trim() === (item.customerMessage ?? "")}
+                          >
+                            ذخیره و اطلاع به مشتری
+                          </AdminButton>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
 
                   {showKeys ? (
                     <details className="border-t border-brand-surface_hover">

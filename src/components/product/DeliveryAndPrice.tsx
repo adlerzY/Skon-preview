@@ -12,6 +12,7 @@ import {
   type ProductPurchaseState,
 } from "./useProductDelivery";
 import { BATTLETAG_REGEX } from "./validation";
+import HelpTip from "./HelpTip";
 
 interface DeliveryMeta {
   summary: string;
@@ -30,7 +31,7 @@ const DELIVERY_META: Record<DeliveryType, DeliveryMeta> = {
     requirement: "نیازمند ایمیل و رمز عبور اکانت شما",
     formTitle: "اطلاعات ورود اکانت",
     formHint:
-      "برای فعال‌سازی مستقیم، ایمیل و رمز عبور اکانت را وارد کنید. اطلاعات رمزنگاری‌شده ذخیره می‌شود و پس از تکمیل سفارش حذف می‌گردد.",
+      "برای فعال‌سازی مستقیم، ایمیل و رمز عبور اکانت را وارد کنید. اطلاعات به‌صورت رمزنگاری‌شده ذخیره می‌شود و ۲۴ ساعت پس از تکمیل سفارش حذف می‌گردد.",
     icon: <User size={20} strokeWidth={2} />,
     tone: "blue",
     selected: "border-brand-blue bg-brand-blue/10",
@@ -68,7 +69,16 @@ function stockLabel(count: number | null): { text: string; low: boolean } | null
   if (count <= 5) return { text: `فقط ${count.toLocaleString("fa-IR")} عدد باقی مانده`, low: true };
   return { text: "موجود", low: false };
 }
-
+function RequiredStar() {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-lg font-black leading-none text-red-500"
+    >
+      *
+    </span>
+  );
+}
 function DirectForm({
   email,
   password,
@@ -100,12 +110,14 @@ function DirectForm({
           value={email}
           onChange={(e) => onEmailChange(e.target.value)}
           placeholder="ایمیل اکانت"
-          className="w-full bg-brand-bg border border-brand-surface_hover p-3 pl-10 text-base md:text-sm text-brand-active focus:outline-none focus:border-brand-blue transition-colors text-left"
+          aria-required="true"
+          className="w-full bg-brand-bg border border-brand-surface_hover p-3 pl-10 pr-8 text-base md:text-sm text-brand-active focus:outline-none focus:border-brand-blue transition-colors text-left"
           dir="ltr"
           autoComplete="off"
           autoCapitalize="off"
           autoCorrect="off"
         />
+        <RequiredStar />
         <button
           type="button"
           onClick={() => pasteInto(onEmailChange)}
@@ -122,10 +134,12 @@ function DirectForm({
           value={password}
           onChange={(e) => onPasswordChange(e.target.value)}
           placeholder="پسورد اکانت"
-          className="w-full bg-brand-bg border border-brand-surface_hover p-3 pl-16 text-base md:text-sm text-brand-active focus:outline-none focus:border-brand-blue transition-colors text-left"
+          aria-required="true"
+          className="w-full bg-brand-bg border border-brand-surface_hover p-3 pl-16 pr-8 text-base md:text-sm text-brand-active focus:outline-none focus:border-brand-blue transition-colors text-left"
           dir="ltr"
           autoComplete="new-password"
         />
+        <RequiredStar />
         <div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
           <button
             type="button"
@@ -180,11 +194,13 @@ function GiftForm({
           value={battleTag}
           onChange={(e) => onBattleTagChange(e.target.value)}
           placeholder="BattleTag#1234"
-          className="w-full bg-brand-bg border border-brand-surface_hover p-4 pl-10 text-base md:text-sm text-brand-active focus:outline-none focus:border-brand-zard font-mono text-left"
+          aria-required="true"
+          className="w-full bg-brand-bg border border-brand-surface_hover p-4 pl-10 pr-8 text-base md:text-sm text-brand-active focus:outline-none focus:border-brand-zard font-mono text-left"
           dir="ltr"
           autoComplete="off"
           spellCheck={false}
         />
+        <RequiredStar />
         <button
           type="button"
           onClick={pasteBattleTag}
@@ -249,7 +265,7 @@ function DeliveryCard({
       aria-checked={selected}
       disabled={!option.available}
       onClick={onSelect}
-      className={`w-full text-right border p-3.5 flex flex-col gap-2.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-blue/60 ${
+      className={`w-full text-right border p-3.5 flex flex-col gap-1.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-blue/60 ${
         !option.available
           ? "cursor-not-allowed border-brand-surface_hover/50 bg-brand-surface/40"
           : selected
@@ -257,42 +273,39 @@ function DeliveryCard({
           : "cursor-pointer border-brand-surface_hover bg-brand-surface hover:border-brand-m_khonsa"
       }`}
     >
-      <div className={`flex items-center gap-3 ${dim}`}>
-        <SelectionMark selected={selected} tone={meta.tone} disabled={!option.available} />
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center border ${meta.iconWrap}`}>
-          {meta.icon}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm font-bold text-brand-active">{DELIVERY_LABELS[option.type]}</span>
-          <span className="text-[11px] leading-5 text-brand-m_khonsa">{meta.summary}</span>
-        </div>
-      </div>
-
-      <p className={`text-[11px] leading-5 text-brand-m_khonsa ${dim}`}>{meta.requirement}</p>
-
-      <div className="flex items-center justify-between gap-2 border-t border-brand-surface_hover pt-2.5">
-        {option.available ? (
-          <>
+      <div className="flex items-center gap-3">
+        <div className={`flex min-w-0 flex-1 items-center gap-3 ${dim}`}>
+          <SelectionMark selected={selected} tone={meta.tone} disabled={!option.available} />
+          <span className={`flex h-9 w-9 shrink-0 items-center justify-center border ${meta.iconWrap}`}>
+            {meta.icon}
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col">
             <span className="flex flex-wrap items-center gap-1.5">
-              {discount > 0 && (
+              <span className="text-sm font-bold text-brand-active">{DELIVERY_LABELS[option.type]}</span>
+              {option.available && discount > 0 ? (
                 <span className="bg-brand-sabz px-1.5 py-0.5 text-[10px] font-black text-brand-bg">
                   {discount.toLocaleString("fa-IR")}٪ تخفیف
                 </span>
-              )}
-              {stock && (
-                <span className={`text-[11px] font-bold ${stock.low ? "text-brand-zard" : "text-brand-sabz"}`}>
-                  {stock.text}
-                </span>
-              )}
+              ) : null}
             </span>
-            <span className="ml-auto">
-              <PriceDisplay price={option.price} regularPrice={option.regularPrice ?? undefined} compact />
-            </span>
-          </>
+            <span className="text-[11px] leading-5 text-brand-m_khonsa">{meta.summary}</span>
+          </div>
+        </div>
+        {option.available ? (
+          <span className="shrink-0">
+            <PriceDisplay price={option.price} regularPrice={option.regularPrice ?? undefined} compact />
+          </span>
         ) : (
-          <span className="text-[11px] font-bold text-red-500">{option.reason}</span>
+          <span className="shrink-0 text-[11px] font-bold text-red-500">ناموجود</span>
         )}
       </div>
+
+      <p className={`text-[11px] leading-5 ${option.available ? "text-brand-m_khonsa" : "text-red-500/80"}`}>
+        {option.available ? meta.requirement : option.reason}
+        {option.available && stock ? (
+          <span className={`mr-2 font-bold ${stock.low ? "text-brand-zard" : "text-brand-sabz"}`}>{stock.text}</span>
+        ) : null}
+      </p>
     </button>
   );
 }
@@ -333,10 +346,7 @@ function DeliveryDetails({ purchase }: { purchase: ProductPurchaseState }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <span className="text-sm font-bold text-brand-active">{meta.formTitle}</span>
-        <span className="text-[11px] leading-5 text-brand-m_khonsa">{meta.formHint}</span>
-      </div>
+      <HelpTip label={meta.formTitle} text={meta.formHint} />
 
       <div className="bg-brand-surface p-2 border border-brand-surface_hover">
         {deliveryType === "direct" && (

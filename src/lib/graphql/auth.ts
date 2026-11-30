@@ -38,6 +38,7 @@ export const CUSTOMER_ORDERS_QUERY = `
             btlProductId
             btlVariationId
             btlUnitPrice
+            customerMessage
             product { node { name databaseId } }
             metaData { key value }
           }

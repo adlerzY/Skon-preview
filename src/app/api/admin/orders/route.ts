@@ -44,6 +44,27 @@ const ACTIONS: Record<string, ActionSpec> = {
       return orderId && itemId && status ? { orderId, itemId, status } : null;
     },
   },
+  revealCredentials: {
+    permission: ADMIN_PERMISSIONS.ORDERS_FULFILL,
+    query: ADMIN_MUTATIONS.revealOrderCredentials,
+    key: "adminRevealOrderCredentials",
+    variables: (body) => {
+      const orderId = positiveInt(body?.orderId);
+      const itemId = positiveInt(body?.itemId);
+      return orderId && itemId ? { orderId, itemId } : null;
+    },
+  },
+  setItemMessage: {
+    permission: ADMIN_PERMISSIONS.ORDERS_FULFILL,
+    query: ADMIN_MUTATIONS.setOrderItemMessage,
+    key: "adminSetOrderItemMessage",
+    variables: (body) => {
+      const orderId = positiveInt(body?.orderId);
+      const itemId = positiveInt(body?.itemId);
+      const message = String(body?.message ?? "").trim().slice(0, 500);
+      return orderId && itemId ? { orderId, itemId, message } : null;
+    },
+  },
 };
 
 export function GET(request: NextRequest) {
@@ -53,7 +74,7 @@ export function GET(request: NextRequest) {
       first: 20,
       status: params.get("status") || "",
       search: (params.get("search") || "").trim().slice(0, 100),
-            order: params.get("order") === "asc" ? "asc" : "desc",
+      order: params.get("order") === "asc" ? "asc" : "desc",
       after: params.get("after") || undefined,
     });
     if (!data) return adminFail("خطا در دریافت سفارش‌ها", 502);

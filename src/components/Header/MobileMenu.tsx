@@ -329,7 +329,7 @@ export default function MobileMenu({ activeRegion, siteNoticePromise, regionsPro
             placeholder="نام محصول یا بازی..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-full bg-transparent text-sm text-white outline-none placeholder:text-brand-m_khonsa/50 pl-8 text-right"
+            className="w-full h-full bg-transparent text-base text-white outline-none placeholder:text-brand-m_khonsa/50 pl-8 text-right"
             aria-label="جستجو"
           />
           <div className="absolute left-3 flex items-center gap-2">

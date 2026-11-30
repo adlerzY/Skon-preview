@@ -1,4 +1,4 @@
-import { ChevronDown, Download } from "lucide-react";
+import { ChevronDown, Download, MessageSquare } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import SecretReveal from "./SecretReveal";
 import FulfillmentStepper from "./FulfillmentStepper";
@@ -15,6 +15,7 @@ interface LineItem {
   btlUnitPrice?: number;
   product?: { node?: { name?: string; databaseId?: number } };
   metaData?: MetaEntry[];
+  customerMessage?: string | null;
 }
 interface OrderNode {
   id: string; databaseId: number; orderNumber?: string; status?: string; date?: string; cancelledAt?: string; total?: string;
@@ -157,7 +158,18 @@ export default function OrdersTable({
                               <span className="text-xs text-brand-zard font-bold">در حال آماده‌سازی کد...</span>
                             )
                           ) : deliveryMethod === "direct" || deliveryMethod === "gift" ? (
-                            <FulfillmentStepper status={item.fulfillmentStatus || "queued"} />
+                            <div className="flex flex-col gap-2">
+                              <FulfillmentStepper status={item.fulfillmentStatus || "queued"} />
+                              {item.customerMessage ? (
+                                <div className="flex items-start gap-1.5 border border-brand-zard/30 bg-brand-zard/10 p-2.5 text-xs leading-6 text-brand-zard">
+                                  <MessageSquare size={14} className="mt-1 shrink-0" />
+                                  <span>
+                                    <span className="font-bold">پیام پشتیبانی: </span>
+                                    {item.customerMessage}
+                                  </span>
+                                </div>
+                              ) : null}
+                            </div>
                           ) : (
                             <span className="text-xs text-brand-m_khonsa">—</span>
                           )}

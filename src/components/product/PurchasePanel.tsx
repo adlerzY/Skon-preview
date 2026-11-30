@@ -5,14 +5,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Check } from "lucide-react";
 import type { VariationCard } from "@/lib/graphql";
 import DeliveryAndPrice from "@/components/product/DeliveryAndPrice";
+import { PriceDisplay } from "@/components/product/PriceDisplay";
 import VariationSelector from "@/components/product/VariationSelector";
 import ProductStickyBar, { type DeliveryOption } from "@/components/product/ProductStickyBar";
 import PurchaseStepper, { type StepperItem } from "@/components/product/PurchaseStepper";
-import PurchaseSummary, { type PurchaseSummaryRow } from "@/components/product/PurchaseSummary";
 import PurchaseActions from "@/components/product/PurchaseActions";
 import StepViewport from "@/components/product/StepViewport";
 import {
-  DELIVERY_LABELS,
   hasAnyDelivery,
   useProductDelivery,
   type DeliveryType,
@@ -120,6 +119,7 @@ export default function PurchasePanel({
     selectedAttrs,
     groupedAttributes,
     regionInfo,
+    fallbackImage,
   });
 
   const deliveryAvailable = hasAnyDelivery(selectedVariation);
@@ -216,13 +216,6 @@ export default function PurchasePanel({
     };
   });
 
-  const variationText = groupedAttributes
-    .map((group) => selectedAttrs[group.name])
-    .filter(Boolean)
-    .join(" - ");
-
-  const deliveryLabel = purchase.deliveryType ? DELIVERY_LABELS[purchase.deliveryType] : "";
-
   const addedSignature = `${activeStep}|${selectedVariation?.databaseId ?? 0}|${purchase.deliveryType ?? ""}`;
   const justAdded = activeStep === "details" && addedKey === addedSignature;
 
@@ -273,21 +266,6 @@ export default function PurchasePanel({
     else if (activeStep === "delivery") setStep("details");
     else submitAdd();
   };
-
-  const summaryRows: PurchaseSummaryRow[] = [
-    { label: "محصول", value: productName },
-    ...(regionInfo ? [{ label: "ریجن", value: regionInfo.value }] : []),
-    ...(variationText
-      ? [
-          {
-            label: "نسخه",
-            value: variationText,
-            onEdit: showOptions ? () => setStep("options") : undefined,
-          },
-        ]
-      : []),
-    { label: "روش تحویل", value: deliveryLabel, onEdit: () => setStep("delivery") },
-  ];
 
   const stickyDeliveryOptions: DeliveryOption[] = [
     { value: "direct", label: "مستقیم", disabled: purchase.isDirectDisabled },
@@ -391,14 +369,23 @@ export default function PurchasePanel({
               (selectedVariation ? <DeliveryAndPrice step="delivery" purchase={purchase} /> : <UnavailableNotice />)}
 
             {activeStep === "details" && selectedVariation && (
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-3">
                 <DeliveryAndPrice step="details" purchase={purchase} />
-                <PurchaseSummary
-                  rows={summaryRows}
-                  price={purchase.currentPrice}
-                  regularPrice={purchase.regularPrice}
-                  specialDiscount={Boolean(selectedVariation.commissionDiscountBadge)}
-                />
+                <div className="flex items-center justify-between gap-3 border border-brand-surface_hover bg-brand-surface px-4 py-3">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="text-xs text-brand-m_khonsa">قیمت نهایی</span>
+                    {selectedVariation.commissionDiscountBadge ? (
+                      <span className="w-fit bg-brand-sabz px-1.5 py-0.5 text-[10px] font-black text-brand-bg">
+                        تخفیف ویژه
+                      </span>
+                    ) : null}
+                  </div>
+                  <PriceDisplay
+                    price={purchase.currentPrice}
+                    regularPrice={purchase.regularPrice ?? undefined}
+                    compact
+                  />
+                </div>
               </div>
             )}
           </div>

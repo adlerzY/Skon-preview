@@ -59,8 +59,7 @@ export const ADMIN_ORDER_QUERY = `
     adminOrder(id: $id) {
       databaseId orderNumber status paymentStatus fulfillmentStatus total currency date
       customerId customerName customerEmail linkedTicketIds
-      items { databaseId productId variationId productName quantity deliveryMethod deliveredQuantity fulfillmentStatus }
-      notes { id content date author }
+      items { databaseId productId variationId productName quantity deliveryMethod deliveredQuantity fulfillmentStatus credentialTypes wipeAt credentialsWiped customerMessage }
     }
   }
 `;
@@ -292,5 +291,18 @@ export const ADMIN_PRODUCT_QUERY = `
       variations { databaseId name region currency status baseForeignPrice directPrice giftPrice codePrice codeAvailable codeReserved codeUsed }
       categories
     }
+  }
+`;
+export const ADMIN_REVEAL_ORDER_CREDENTIALS_MUTATION = `
+  mutation AdminRevealOrderCredentials($orderId: Int!, $itemId: Int!) {
+    adminRevealOrderCredentials(input: { orderId: $orderId, itemId: $itemId }) {
+      credentials { type value }
+    }
+  }
+`;
+
+export const ADMIN_SET_ORDER_ITEM_MESSAGE_MUTATION = `
+  mutation AdminSetOrderItemMessage($orderId: Int!, $itemId: Int!, $message: String) {
+    adminSetOrderItemMessage(input: { orderId: $orderId, itemId: $itemId, message: $message }) { success }
   }
 `;

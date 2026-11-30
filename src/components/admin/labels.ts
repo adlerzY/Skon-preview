@@ -26,17 +26,23 @@ export const PAYMENT_LABELS: Record<string, string> = {
 
 export const FULFILLMENT_LABELS: Record<string, string> = {
   queued: "در صف",
+  logging_in: "در حال ورود به اکانت",
   processing: "در حال تکمیل",
   completed: "تکمیل کامل",
 };
-
 export const fulfillmentTone = (status: string): StatusTone =>
-  status === "completed" ? "success" : status === "processing" ? "info" : "neutral";
+  status === "completed" ? "success" : status === "processing" || status === "logging_in" ? "info" : "neutral";
 
 export const DELIVERY_LABELS: Record<string, string> = {
   direct: "مستقیم",
   gift: "گیفت",
   code: "کد",
+};
+export const ITEM_FULFILLMENT_LABELS: Record<string, string> = {
+  queued: "در صف انجام",
+  logging_in: "در حال ورود به اکانت",
+  processing: "در حال واریز/انجام",
+  completed: "تکمیل شده",
 };
 
 export const TICKET_STATUS_LABELS: Record<string, string> = {
