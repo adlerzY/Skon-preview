@@ -13,17 +13,42 @@ export const REGION_ALIASES: Record<string, readonly string[]> = {
 export const KNOWN_REGIONS = Object.keys(REGION_REGISTRY);
 export const DEFAULT_REGION = "eu";
 
+const tokenCache = new Map<string, string>();
+
+function decodeToken(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export function normalizeRegionToken(value?: string | null): string {
   if (!value) return "";
-  const normalized = value.trim().toLowerCase();
+  const cached = tokenCache.get(value);
+  if (cached !== undefined) return cached;
 
-  for (const [canonical, aliases] of Object.entries(REGION_ALIASES)) {
-    if (aliases.some((alias) => normalized === alias || normalized.includes(alias))) {
-      return canonical;
+  const normalized = decodeToken(value.trim())
+    .replace(/ي/g, "ی")
+    .replace(/ك/g, "ک")
+    .toLowerCase();
+
+  let result = normalized;
+  if (normalized) {
+    const tokens = normalized.split(/[^\p{L}\p{N}-]+/u).filter(Boolean);
+    outer: for (const [canonical, aliases] of Object.entries(REGION_ALIASES)) {
+      for (const alias of aliases) {
+        if (normalized === alias || tokens.includes(alias) || (alias.length > 3 && normalized.includes(alias))) {
+          result = canonical;
+          break outer;
+        }
+      }
     }
   }
 
-  return normalized;
+  if (tokenCache.size > 500) tokenCache.clear();
+  tokenCache.set(value, result);
+  return result;
 }
 
 export function regionsMatch(a?: string | null, b?: string | null): boolean {

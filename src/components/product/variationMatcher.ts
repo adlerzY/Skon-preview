@@ -78,14 +78,15 @@ export function buildGroupedAttributes(variations: VariationCard[]): GroupedAttr
 }
 
 export function findRegionInfo(variations: VariationCard[], effectiveRegion: string): RegionInfo | null {
-  let fallback: RegionInfo | null = null;
+  let firstName: string | null = null;
 
   for (const variation of variations) {
     for (const attr of variation.attributes ?? []) {
       if (!isRegionAttr(attr.name)) continue;
-      if (!fallback) fallback = { name: attr.name, value: attr.value };
+      if (firstName === null) firstName = attr.name;
 
       if (
+        regionsMatch(variation.regionSlug, effectiveRegion) ||
         regionsMatch(attr.value, effectiveRegion) ||
         regionsMatch(attr.slug, effectiveRegion)
       ) {
@@ -94,11 +95,12 @@ export function findRegionInfo(variations: VariationCard[], effectiveRegion: str
     }
   }
 
-  return fallback;
+  return firstName !== null ? { name: firstName, value: "" } : null;
 }
 
 export function matchesRegion(variation: VariationCard, regionInfo: RegionInfo | null): boolean {
   if (!regionInfo) return true;
+  if (!regionInfo.value) return false;
   return (variation.attributes ?? []).some(
     (attr) => attr.name === regionInfo.name && regionsMatch(attr.value, regionInfo.value)
   );
