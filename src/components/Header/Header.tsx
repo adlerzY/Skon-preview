@@ -111,7 +111,6 @@ function RegionSwitcherImmediateFallback({ region }: { region: string }) {
   const labels: Record<string, string> = {
     eu: "اروپا (EU)",
     us: "آمریکا (US)",
-    tr: "ترکیه (TR)",
     ua: "اوکراین (UA)",
   };
 

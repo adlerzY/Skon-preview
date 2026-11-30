@@ -4,6 +4,7 @@ import { fetchGraphQL } from "./client";
 import { formatProducts, sanitizeHtml } from "./utils";
 import { extractTocAndInjectIds } from "@/lib/blogToc";
 import { HeaderCategoryNode, HeroTabItem, ProductNode } from "./types";
+import { KNOWN_REGIONS } from "@/lib/regions";
 import { cache } from "react";
 import {
   CATEGORY_BASIC_FIELDS,
@@ -142,11 +143,15 @@ async function loadHeaderRegionsData() {
   }
 
   const regions = Array.isArray(data?.allPaRegionShop?.nodes)
-    ? data.allPaRegionShop.nodes.map((r: Record<string, string>) => ({
-        name: r.name || r.title,
-        slug: r.slug,
-        flagUrl: r.flagUrl || undefined,
-      }))
+    ? data.allPaRegionShop.nodes
+        .map((r: Record<string, string>) => ({
+          name: r.name || r.title,
+          slug: r.slug,
+          flagUrl: r.flagUrl || undefined,
+        }))
+        .filter((region: { slug: string }) =>
+          KNOWN_REGIONS.includes(String(region.slug).toLowerCase())
+        )
     : [];
 
   return { regions };
@@ -155,13 +160,13 @@ async function loadHeaderRegionsData() {
 const cachedHeaderNavigation = unstable_cache(
   loadHeaderPublicNavigationData,
   ["header-public-navigation-data"],
-  { tags: ["header-data"], revalidate: false }
+  { tags: ["header-data"], revalidate: 900 }
 );
 
 const cachedHeaderRegions = unstable_cache(
   loadHeaderRegionsData,
   ["header-regions-data"],
-  { tags: ["regions"], revalidate: false }
+  { tags: ["regions"], revalidate: 900 }
 );
 
 export async function getHeaderPublicNavigationData() {
@@ -200,7 +205,7 @@ const cachedHomeHero = unstable_cache(
     };
   },
   ["home-hero-data"],
-  { tags: ["banners", "home"], revalidate: false }
+  { tags: ["banners", "home"], revalidate: 900 }
 );
 
 export async function getHomeHeroData() {
@@ -225,7 +230,7 @@ const cachedHomeFeatured = unstable_cache(
       `,
       { regionSlug: activeRegion },
       ["products", "products-pricing", "home", "home-featured", "home-featured-pricing"],
-      "force-cache"
+      { type: "revalidate", seconds: 900 }
     );
 
     if (!data) {
@@ -239,7 +244,7 @@ const cachedHomeFeatured = unstable_cache(
     ).filter((p) => p.isAvailableInRegion !== false);
   },
   ["home-featured-products"],
-  { tags: ["products", "products-pricing", "home", "home-featured", "home-featured-pricing"], revalidate: false }
+  { tags: ["products", "products-pricing", "home", "home-featured", "home-featured-pricing"], revalidate: 900 }
 );
 
 export async function getHomeFeaturedProducts(activeRegion: string = "eu"): Promise<ProductNode[] | null> {
@@ -264,7 +269,7 @@ const cachedHomeLatest = unstable_cache(
       `,
       { regionSlug: activeRegion },
       ["products", "products-pricing", "home", "home-latest", "home-latest-pricing"],
-      "force-cache"
+      { type: "revalidate", seconds: 900 }
     );
 
     if (!data) {
@@ -278,7 +283,7 @@ const cachedHomeLatest = unstable_cache(
     ).filter((p) => p.isAvailableInRegion !== false);
   },
   ["home-latest-products"],
-  { tags: ["products", "products-pricing", "home", "home-latest", "home-latest-pricing"], revalidate: false }
+  { tags: ["products", "products-pricing", "home", "home-latest", "home-latest-pricing"], revalidate: 900 }
 );
 
 export async function getHomeLatestProducts(activeRegion: string = "eu"): Promise<ProductNode[] | null> {
@@ -349,7 +354,7 @@ async function loadCategoryShell(slug: string) {
       };
     },
     ["category-shell", slug],
-    { tags: [categoryTag, "banners", buildSlugTag("banners", slug)], revalidate: false }
+    { tags: [categoryTag, "banners", buildSlugTag("banners", slug)], revalidate: 900 }
   );
 
   return cached();
@@ -373,7 +378,7 @@ export async function getCategoryProducts(slug: string, activeRegion: string = "
           CATEGORY_PRODUCTS_QUERY,
           { category: slug, regionSlug: activeRegion, after },
           ["products", "products-pricing", categoryTag, categoryPricingTag],
-          "force-cache"
+          { type: "revalidate", seconds: 900 }
         );
 
         if (data === null) {
@@ -392,7 +397,7 @@ export async function getCategoryProducts(slug: string, activeRegion: string = "
       );
     },
     ["category-products", slug, activeRegion],
-    { tags: ["products", "products-pricing", categoryTag, categoryPricingTag], revalidate: false }
+    { tags: ["products", "products-pricing", categoryTag, categoryPricingTag], revalidate: 900 }
   );
 
   try {
@@ -436,7 +441,7 @@ export async function getHeaderBlogCategories() {
         }));
     },
     ["header-blog-categories"],
-    { tags: ["header-data"], revalidate: false }
+    { tags: ["header-data"], revalidate: 900 }
   );
 
   return cached();
@@ -502,7 +507,7 @@ async function loadPostDetail(slug: string) {
       };
     },
     ["post-detail", slug],
-    { tags: [`post-${slug}`], revalidate: false }
+    { tags: [`post-${slug}`], revalidate: 900 }
   );
 
   return cached();
@@ -568,7 +573,7 @@ export async function getRelatedPosts(params: {
       return posts;
     },
     ["related-posts", String(categoryId), String(parentCategoryId ?? ""), String(excludeId), String(first)],
-    { tags, revalidate: false }
+    { tags, revalidate: 900 }
   );
 
   return cached();
@@ -711,7 +716,7 @@ async function getProductDetailContent(slug: string) {
       };
     },
     ["product-detail-content", slug],
-    { tags: [`product-${slug}`], revalidate: false }
+    { tags: [`product-${slug}`], revalidate: 900 }
   );
 
   return cached();
@@ -813,7 +818,7 @@ export async function getRegions() {
       }));
     },
     ["regions"],
-    { tags: ["regions"], revalidate: false }
+    { tags: ["regions"], revalidate: 900 }
   );
 
   return cached();
@@ -844,7 +849,7 @@ async function loadBlogCategoryArchive(slug: string) {
       return data?.category ?? null;
     },
     ["blog-category-archive", slug],
-    { tags: [`blog-category-${slug}`], revalidate: false }
+    { tags: [`blog-category-${slug}`], revalidate: 900 }
   );
 
   return cached();
@@ -878,7 +883,7 @@ async function loadBlogTagArchive(slug: string) {
       return data?.tag ?? null;
     },
     ["blog-tag-archive", slug],
-    { tags: [`blog-tag-${slug}`], revalidate: false }
+    { tags: [`blog-tag-${slug}`], revalidate: 900 }
   );
 
   return cached();

@@ -293,7 +293,7 @@ export default function AdminDashboard({ initial }: { initial: DashboardData }) 
                 <AdminSectionHeader title="موتور قیمت‌گذاری" action={<AdminBadge tone={pricingStatus.tone}>{pricingStatus.label}</AdminBadge>} />
                 <details className="group">
                   <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[13px] text-brand-m_khonsa transition-colors hover:text-brand-active marker:content-none [&::-webkit-details-marker]:hidden">
-                    <span>نرخ‌های آماده: {faNumber(Math.min(4, Number(pricing.availableRates ?? 0)))} از ۴</span>
+                    <span>نرخ‌های آماده: {faNumber(Math.min(3, Number(pricing.availableRates ?? 0)))} از ۴</span>
                     <span className="flex items-center gap-1.5 text-brand-surface_m">
                       جزئیات
                       <ChevronDown size={15} className="transition-transform group-open:rotate-180" />

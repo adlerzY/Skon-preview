@@ -1,14 +1,12 @@
 export const REGION_REGISTRY = {
   eu: { currency: "EUR", symbol: "€", aliases: ["eu", "eu-global", "اروپا", "europe"] },
   us: { currency: "USD", symbol: "$", aliases: ["us", "امریکا", "آمریکا", "america", "usa"] },
-  tr: { currency: "TRY", symbol: "₺", aliases: ["tr", "ترکیه", "turkey"] },
   ua: { currency: "UAH", symbol: "₴", aliases: ["ua", "اوکراین", "ukraine"] },
 } as const;
 
 export const REGION_ALIASES: Record<string, readonly string[]> = {
   eu: REGION_REGISTRY.eu.aliases,
   us: REGION_REGISTRY.us.aliases,
-  tr: REGION_REGISTRY.tr.aliases,
   ua: REGION_REGISTRY.ua.aliases,
 };
 

@@ -98,7 +98,7 @@ export const ADMIN_TICKET_QUERY = `
   query GetAdminTicket($id: Int!) {
     adminTicket(id: $id) {
       ticket {
-        databaseId title date status priority customerId customerName customerEmail linkedOrderId assigneeId assigneeName claimExpiresAt
+        databaseId title date status priority customerId customerName customerEmail linkedOrderId assigneeId assigneeName claimExpiresAt content
       }
       replies { id authorName authorRole content createdAt }
       events { id type content fromStatus toStatus adminName createdAt }

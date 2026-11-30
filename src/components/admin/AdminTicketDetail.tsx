@@ -60,6 +60,7 @@ interface Detail {
     assigneeId: number | null;
     assigneeName: string | null;
     claimExpiresAt: string | null;
+    content?: string | null;
   };
   replies: Reply[];
   events: TicketEvent[];
@@ -187,6 +188,16 @@ export default function AdminTicketDetail({ data: initialData, id }: { data?: De
           <AdminCard className="overflow-hidden">
             <AdminSectionHeader title="گفتگو" />
             <div className="max-h-[520px] space-y-2 overflow-y-auto p-4">
+              {ticket.content ? (
+                <div className="rounded-[5px] border border-brand-surface_hover bg-brand-bg p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="text-[14px] font-medium text-brand-active">{ticket.customerName || "مشتری"}</div>
+                    <div className="text-[12px] text-brand-m_khonsa">{faDateTime(ticket.date)}</div>
+                  </div>
+                  <div className="mt-1 text-[13px] font-bold text-brand-blue">{ticket.title}</div>
+                  <div className="mt-2 whitespace-pre-wrap text-[14px] leading-7 text-brand-active">{ticket.content}</div>
+                </div>
+              ) : null}
               {data.replies.map((item) => (
                 <div
                   key={item.id}
@@ -199,7 +210,7 @@ export default function AdminTicketDetail({ data: initialData, id }: { data?: De
                   <div className="mt-2 whitespace-pre-wrap text-[14px] leading-7 text-brand-active">{item.content}</div>
                 </div>
               ))}
-              {data.replies.length === 0 ? <AdminEmpty title="گفتگویی ثبت نشده است." /> : null}
+              {data.replies.length === 0 && !ticket.content ? <AdminEmpty title="گفتگویی ثبت نشده است." /> : null}
             </div>
             {canWrite ? (
               <div className="border-t border-brand-surface_hover p-4">

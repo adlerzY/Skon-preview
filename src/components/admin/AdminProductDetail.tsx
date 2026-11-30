@@ -73,7 +73,7 @@ export default function AdminProductDetail({ data, permissions }: { data: Detail
 
       <AdminPageIntro
         title={product.name}
-        description={`#${faNumber(product.databaseId)} · ${product.slug}`}
+        description={`#${faNumber(product.databaseId)}`}
         action={
           <>
             {canKeys ? (
@@ -206,7 +206,6 @@ export default function AdminProductDetail({ data, permissions }: { data: Detail
           <AdminSectionHeader title="اطلاعات" />
           <div className="px-4 py-1">
             <AdminFieldRow label="شناسه" value={`#${product.databaseId}`} />
-            <AdminFieldRow label="اسلاگ" value={product.slug} />
             <AdminFieldRow
               label="وضعیت"
               value={<AdminBadge tone={productStatusTone(product.status)}>{PRODUCT_STATUS_LABELS[product.status] ?? product.status}</AdminBadge>}

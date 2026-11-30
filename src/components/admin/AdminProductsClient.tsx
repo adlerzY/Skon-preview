@@ -143,7 +143,7 @@ export default function AdminProductsClient({ initial }: { initial?: ProductsDat
                           {product.name}
                         </Link>
                         <div className="mt-0.5 text-[12px] text-brand-m_khonsa" dir="ltr">
-                          #{product.databaseId} · {product.slug}
+                          #{product.databaseId}
                         </div>
                       </div>
                     </div>
