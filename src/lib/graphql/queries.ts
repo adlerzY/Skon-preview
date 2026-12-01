@@ -223,14 +223,14 @@ const cachedHomeFeatured = unstable_cache(
       `
         ${PRODUCT_CARD_FIELDS}
         query GetHomeFeatured($regionSlug: String) {
-          featuredProducts: products(first: 12, where: { featured: true, status: "PUBLISH", regionSlug: $regionSlug }) {
+          featuredProducts: products(first: 10, where: { featured: true, status: "PUBLISH", regionSlug: $regionSlug }) {
             nodes { ...ProductCardFields }
           }
         }
       `,
       { regionSlug: activeRegion },
       ["products", "products-pricing", "home", "home-featured", "home-featured-pricing"],
-      { type: "revalidate", seconds: 900 }
+      "no-store"
     );
 
     if (!data) {
@@ -244,7 +244,7 @@ const cachedHomeFeatured = unstable_cache(
     ).filter((p) => p.isAvailableInRegion !== false);
   },
   ["home-featured-products"],
-  { tags: ["products", "products-pricing", "home", "home-featured", "home-featured-pricing"], revalidate: 900 }
+  { tags: ["products", "products-pricing", "home", "home-featured", "home-featured-pricing"], revalidate: 300 }
 );
 
 export async function getHomeFeaturedProducts(activeRegion: string = "eu"): Promise<ProductNode[] | null> {
@@ -269,7 +269,7 @@ const cachedHomeLatest = unstable_cache(
       `,
       { regionSlug: activeRegion },
       ["products", "products-pricing", "home", "home-latest", "home-latest-pricing"],
-      { type: "revalidate", seconds: 900 }
+      "no-store"
     );
 
     if (!data) {
@@ -283,7 +283,7 @@ const cachedHomeLatest = unstable_cache(
     ).filter((p) => p.isAvailableInRegion !== false);
   },
   ["home-latest-products"],
-  { tags: ["products", "products-pricing", "home", "home-latest", "home-latest-pricing"], revalidate: 900 }
+  { tags: ["products", "products-pricing", "home", "home-latest", "home-latest-pricing"], revalidate: 300 }
 );
 
 export async function getHomeLatestProducts(activeRegion: string = "eu"): Promise<ProductNode[] | null> {
@@ -378,7 +378,7 @@ export async function getCategoryProducts(slug: string, activeRegion: string = "
           CATEGORY_PRODUCTS_QUERY,
           { category: slug, regionSlug: activeRegion, after },
           ["products", "products-pricing", categoryTag, categoryPricingTag],
-          { type: "revalidate", seconds: 900 }
+          "no-store"
         );
 
         if (data === null) {

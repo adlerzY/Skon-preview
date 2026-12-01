@@ -36,6 +36,7 @@ export default function TrustMarks({
     : "w-[82px] h-[82px]";
 
   const sizes = isFooter ? "64px" : "82px";
+  const paymentLogoBackground = isFooter ? "bg-brand-menu" : "bg-white";
 
   return (
     <div
@@ -63,7 +64,7 @@ export default function TrustMarks({
       {PAYMENT_LOGOS.map((logo) => (
         <div
           key={logo.src}
-          className={`${markSize} relative shrink-0 overflow-hidden border border-brand-surface_hover bg-white`}
+          className={`${markSize} relative shrink-0 overflow-hidden border border-brand-surface_hover ${paymentLogoBackground}`}
         >
           <Image
             src={logo.src}

@@ -13,6 +13,8 @@ interface HomeProps {
   params: Promise<{ region: string }>;
 }
 
+export const revalidate = 300;
+
 export async function generateMetadata({ params }: HomeProps): Promise<Metadata> {
   const { region } = await params;
 
