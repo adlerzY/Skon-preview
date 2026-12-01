@@ -70,7 +70,7 @@ export default function CategoryHero({ banners, heading }: Props) {
                 fill
                 preload={index === 0}
                 loading={index === 0 ? undefined : "lazy"}
-                quality={75}
+                quality={80}
                 sizes="(max-width: 1600px) 100vw, 1600px"
                 className="object-cover object-center"
               />
@@ -91,7 +91,7 @@ export default function CategoryHero({ banners, heading }: Props) {
                 alt="Banner Logo"
                 fill
                 sizes="(max-width: 768px) 192px, 256px"
-                quality={70}
+                quality={85}
                 loading="lazy"
                 className="object-contain object-right"
               />
