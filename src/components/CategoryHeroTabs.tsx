@@ -32,10 +32,7 @@ export default function CategoryHeroTabs({ tabs }: Props) {
       aria-label="بنر دوم دسته‌بندی"
       className="mx-auto mt-5 w-full max-w-[1600px] overflow-hidden rounded-md"
     >
-      <div
-        dir="rtl"
-        className="relative z-20 border-b border-white/5"
-      >
+      <div dir="rtl" className="relative z-20 border-b border-white/5">
         <div
           role="tablist"
           aria-label="بخش‌های بنر"
@@ -72,7 +69,7 @@ export default function CategoryHeroTabs({ tabs }: Props) {
       </div>
 
       <div className="relative grid grid-cols-1 md:h-[470px] md:grid-cols-2">
-        <div className="relative order-1 h-[220px] overflow-hidden bg-[#20232c] sm:h-[260px] md:col-start-1 md:h-full">
+        <div className="relative z-0 order-1 h-[220px] overflow-hidden bg-[#20232c] sm:h-[260px] md:col-start-1 md:h-full">
           <Image
             key={activeTab.imageUrl || currentIndex}
             src={activeTab.imageUrl || "/images/bi-aksi.webp"}
@@ -85,13 +82,24 @@ export default function CategoryHeroTabs({ tabs }: Props) {
             className="select-none object-cover object-center"
           />
 
+          {/* Mobile: soften the angled lower edge, fading into the footer color. */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-[20%] md:hidden"
+            className="pointer-events-none absolute inset-x-0 bottom-[-1px] z-10 h-[20%] md:hidden"
             style={{
               clipPath: "polygon(0 100%, 100% 12%, 100% 100%)",
               background:
-                "linear-gradient(to bottom, rgba(26, 28, 35, 0) 0%, rgba(26, 28, 35, 0.16) 28%, rgba(26, 28, 35, 0.58) 68%, #1a1c23 100%)",
+                "linear-gradient(to bottom, rgba(26, 28, 35, 0) 0%, rgba(26, 28, 35, 0.3) 34%, rgba(26, 28, 35, 0.72) 72%, #1a1c23 100%)",
+            }}
+          />
+
+          {/* Desktop: fade only the image's inner 20% beside the content panel. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 z-10 hidden w-[20%] md:block"
+            style={{
+              background:
+                "linear-gradient(to right, rgba(26, 28, 35, 0) 0%, rgba(26, 28, 35, 0.28) 35%, rgba(26, 28, 35, 0.72) 72%, #1a1c23 100%)",
             }}
           />
         </div>
