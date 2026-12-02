@@ -78,31 +78,22 @@ function updateMinTier(
 function selectLowestTier(
   accumulator: VariationAccumulator
 ): PriceTier | null {
-  if (accumulator.direct.price !== null) {
-    return {
-      price: accumulator.direct.price,
-      regularPrice:
-        accumulator.direct.regularPrice ?? accumulator.direct.price,
-    };
+  let picked: PriceTier | null = null;
+
+  for (const tier of [accumulator.direct, accumulator.gift, accumulator.code]) {
+    if (tier.price === null) {
+      continue;
+    }
+
+    if (picked === null || tier.price < picked.price) {
+      picked = {
+        price: tier.price,
+        regularPrice: tier.regularPrice ?? tier.price,
+      };
+    }
   }
 
-  if (accumulator.gift.price !== null) {
-    return {
-      price: accumulator.gift.price,
-      regularPrice:
-        accumulator.gift.regularPrice ?? accumulator.gift.price,
-    };
-  }
-
-  if (accumulator.code.price !== null) {
-    return {
-      price: accumulator.code.price,
-      regularPrice:
-        accumulator.code.regularPrice ?? accumulator.code.price,
-    };
-  }
-
-  return null;
+  return picked;
 }
 
 export const formatProducts = (

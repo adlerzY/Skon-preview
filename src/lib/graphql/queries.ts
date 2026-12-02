@@ -223,7 +223,7 @@ const cachedHomeFeatured = unstable_cache(
       `
         ${PRODUCT_CARD_FIELDS}
         query GetHomeFeatured($regionSlug: String) {
-          featuredProducts: products(first: 10, where: { featured: true, status: "PUBLISH", regionSlug: $regionSlug }) {
+          featuredProducts: products(first: 12, where: { featured: true, status: "PUBLISH", regionSlug: $regionSlug }) {
             nodes { ...ProductCardFields }
           }
         }
@@ -241,9 +241,11 @@ const cachedHomeFeatured = unstable_cache(
       data.featuredProducts?.nodes ?? [],
       true,
       activeRegion
-    ).filter((p) => p.isAvailableInRegion !== false);
+    )
+      .filter((p) => p.isAvailableInRegion !== false)
+      .slice(0, 10);
   },
-  ["home-featured-products"],
+  ["home-featured-products-v2"],
   { tags: ["products", "products-pricing", "home", "home-featured", "home-featured-pricing"], revalidate: 300 }
 );
 
@@ -262,7 +264,7 @@ const cachedHomeLatest = unstable_cache(
       `
         ${PRODUCT_CARD_FIELDS}
         query GetHomeLatest($regionSlug: String) {
-          latestProducts: products(first: 10, where: { status: "PUBLISH", orderby: { field: DATE, order: DESC }, regionSlug: $regionSlug }) {
+          latestProducts: products(first: 12, where: { status: "PUBLISH", orderby: { field: DATE, order: DESC }, regionSlug: $regionSlug }) {
             nodes { ...ProductCardFields }
           }
         }
@@ -280,9 +282,11 @@ const cachedHomeLatest = unstable_cache(
       data.latestProducts?.nodes ?? [],
       true,
       activeRegion
-    ).filter((p) => p.isAvailableInRegion !== false);
+    )
+      .filter((p) => p.isAvailableInRegion !== false)
+      .slice(0, 10);
   },
-  ["home-latest-products"],
+  ["home-latest-products-v2"],
   { tags: ["products", "products-pricing", "home", "home-latest", "home-latest-pricing"], revalidate: 300 }
 );
 
@@ -396,7 +400,7 @@ export async function getCategoryProducts(slug: string, activeRegion: string = "
         (p) => p.isAvailableInRegion !== false
       );
     },
-    ["category-products", slug, activeRegion],
+    ["category-products-v2", slug, activeRegion],
     { tags: ["products", "products-pricing", categoryTag, categoryPricingTag], revalidate: 900 }
   );
 
