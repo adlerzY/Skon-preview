@@ -30,11 +30,11 @@ export default function CategoryHeroTabs({ tabs }: Props) {
     <section
       dir="ltr"
       aria-label="بنر دوم دسته‌بندی"
-      className="mx-auto mt-5 w-full max-w-[1600px] overflow-hidden rounded-md bg-[#15171e]"
+      className="mx-auto mt-5 w-full max-w-[1600px] overflow-hidden rounded-md"
     >
       <div
         dir="rtl"
-        className="relative z-20 border-b border-white/5 bg-[#15171e]"
+        className="relative z-20 border-b border-white/5"
       >
         <div
           role="tablist"
@@ -83,10 +83,9 @@ export default function CategoryHeroTabs({ tabs }: Props) {
             className="object-cover object-center"
           />
 
-
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-10 bg-[#15171e] md:hidden"
+            className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-10 bg-brand-menu md:hidden"
             style={{
               clipPath: "polygon(0 100%, 100% 12%, 100% 100%)",
             }}
@@ -99,7 +98,7 @@ export default function CategoryHeroTabs({ tabs }: Props) {
           aria-labelledby={`category-hero-tab-${currentIndex}`}
           dir="rtl"
           key={currentIndex}
-          className="relative z-10 order-2 flex min-h-[245px] flex-col justify-center bg-[#15171e] px-6 pb-8 pt-1 text-right sm:px-8 md:col-start-2 md:h-full md:min-h-0 md:px-10 lg:px-14 md:py-12"
+          className="relative z-10 order-2 flex min-h-[245px] flex-col justify-center bg-brand-menu px-6 pb-8 pt-1 text-right sm:px-8 md:col-start-2 md:h-full md:min-h-0 md:px-10 lg:px-14 md:py-12"
         >
           {activeTab.heading?.trim() && (
             <h2 className="mb-3 text-xl font-black leading-snug text-white sm:text-2xl md:text-3xl">
@@ -117,7 +116,7 @@ export default function CategoryHeroTabs({ tabs }: Props) {
             <div className="flex">
               <Link
                 href={activeTab.ctaLink}
-                className="inline-flex min-h-10 items-center justify-center rounded-md bg-brand-surface px-7 py-2 text-sm font-extrabold text-white transition-colors hover:bg-brand-surface_hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#58a6ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#15171e]"
+                className="inline-flex min-h-10 items-center justify-center rounded-md bg-brand-surface px-7 py-2 text-sm font-extrabold text-white transition-colors hover:bg-brand-surface_hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#58a6ff] focus-visible:ring-offset-2 focus-visible:ring-offset-brand-menu"
               >
                 {activeTab.ctaText?.trim() || "مشاهده و خرید"}
               </Link>
