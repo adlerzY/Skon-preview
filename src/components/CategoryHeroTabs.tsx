@@ -85,9 +85,11 @@ export default function CategoryHeroTabs({ tabs }: Props) {
 
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-10 bg-brand-menu md:hidden"
+            className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-[20%] bg-brand-menu md:hidden"
             style={{
               clipPath: "polygon(0 100%, 100% 12%, 100% 100%)",
+              maskImage: "linear-gradient(to bottom, transparent 0%, black 100%)",
+              WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 100%)",
             }}
           />
         </div>
