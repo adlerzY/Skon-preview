@@ -14,6 +14,7 @@ import { LOGGED_IN_COOKIE } from "@/lib/auth/constants";
 import { consumeLoginHandoff, stashCredentialsForLogin } from "@/lib/secureCartStorage";
 import MissingCredentialsForm from "@/components/cart/MissingCredentialsForm";
 import { useToast } from "@/context/ToastContext";
+import PaymentGatewayBadge from "@/components/cart/PaymentGatewayBadge";
 
 interface RevalidatedItem {
   index: number;
@@ -337,9 +338,15 @@ export default function CartPage() {
         <div id="cart-checkout" className="bg-brand-surface border border-brand-surface_hover p-4 md:p-5 flex flex-col gap-4 lg:sticky lg:top-6">
           <h2 className="font-bold text-sm text-brand-surface_m border-b border-brand-surface_hover pb-3">خلاصه سفارش</h2>
           <div className="flex justify-between items-center text-sm"><span className="text-brand-m_khonsa">قیمت محصولات:</span><span className="font-medium">{totalOriginalPrice.toLocaleString("fa-IR")} تومان</span></div>
-          <div className="flex justify-between items-center text-sm"><span className="text-brand-m_khonsa">سود شما:</span><span className="text-brand-sabz font-bold">{totalDiscount > 0 ? `${totalDiscount.toLocaleString("fa-IR")} تومان` : "۰ تومان"}</span></div>
+          {totalDiscount > 0 && (
+  <div className="flex justify-between items-center text-sm">
+    <span className="text-brand-m_khonsa">سود شما:</span>
+    <span className="text-brand-sabz font-bold">{totalDiscount.toLocaleString("fa-IR")} تومان</span>
+  </div>
+)}
           <div className="border-t border-brand-surface_hover" />
           <div className="flex justify-between items-center"><span className="font-bold text-sm">مبلغ قابل پرداخت:</span><div className="flex items-baseline gap-1"><span className="text-2xl font-black text-brand-sabz">{totalPrice.toLocaleString("fa-IR")}</span><span className="text-xs text-brand-surface_m">تومان</span></div></div>
+<PaymentGatewayBadge />
 
           {!isLoggedIn && <p className="text-[11px] text-brand-zard bg-brand-zard/10 border border-brand-zard/20 p-2.5">برای پرداخت و ایجاد سفارش باید وارد حساب کاربری شوید. سبد خرید مهمان شما حفظ می‌شود.</p>}
           {itemsNeedingCredentials.length > 0 && <p className="text-[11px] text-brand-zard bg-brand-zard/10 border border-brand-zard/20 p-2.5">{itemsNeedingCredentials.length.toLocaleString("fa-IR")} آیتم نیازمند تکمیل اطلاعات است.</p>}

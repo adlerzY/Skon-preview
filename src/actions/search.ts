@@ -35,7 +35,7 @@ export async function searchProductsByKeyword(
   region: string,
   options: { after?: string; before?: string; first?: number; last?: number } = {},
 ): Promise<SearchProductsResult> {
-  const safeKeyword = keyword?.trim().slice(0, 100);
+  const safeKeyword = keyword?.trim().slice(0, 100).replace(/ي/g, "ی").replace(/ك/g, "ک");
   const activeRegion = resolveRegion(region);
   if (!safeKeyword) return emptyResult();
 
