@@ -78,18 +78,20 @@ export default function CategoryHeroTabs({ tabs }: Props) {
             src={activeTab.imageUrl || "/images/bi-aksi.webp"}
             alt={activeTab.heading || activeTab.tabLabel || ""}
             fill
+            draggable={false}
+            onDragStart={(event) => event.preventDefault()}
             sizes="(max-width: 767px) 100vw, 50vw"
             quality={85}
-            className="object-cover object-center"
+            className="select-none object-cover object-center"
           />
 
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-[20%] bg-brand-menu md:hidden"
+            className="pointer-events-none absolute inset-x-0 bottom-[-1px] h-[20%] md:hidden"
             style={{
               clipPath: "polygon(0 100%, 100% 12%, 100% 100%)",
-              maskImage: "linear-gradient(to bottom, transparent 0%, black 100%)",
-              WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 100%)",
+              background:
+                "linear-gradient(to bottom, rgba(26, 28, 35, 0) 0%, rgba(26, 28, 35, 0.16) 28%, rgba(26, 28, 35, 0.58) 68%, #1a1c23 100%)",
             }}
           />
         </div>
