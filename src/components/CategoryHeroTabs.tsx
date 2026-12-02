@@ -83,7 +83,6 @@ export default function CategoryHeroTabs({ tabs }: Props) {
             className="object-cover object-center"
           />
 
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#15171e] via-[#15171e]/35 to-transparent md:bg-gradient-to-l md:from-[#15171e] md:via-[#15171e]/65 md:to-transparent" />
 
           <div
             aria-hidden="true"
