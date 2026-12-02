@@ -34,7 +34,7 @@ export default function CategoryHeroTabs({ tabs }: Props) {
     >
       <div
         dir="rtl"
-        className="relative z-20 border-b border-white/5 bg-[#191c24]"
+        className="relative z-20 border-b border-white/5 bg-[#15171e]"
       >
         <div
           role="tablist"
@@ -118,7 +118,7 @@ export default function CategoryHeroTabs({ tabs }: Props) {
             <div className="flex">
               <Link
                 href={activeTab.ctaLink}
-                className="inline-flex min-h-10 items-center justify-center rounded-md bg-[#0074e0] px-7 py-2 text-sm font-extrabold text-white transition-colors hover:bg-[#1684eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#58a6ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#15171e]"
+                className="inline-flex min-h-10 items-center justify-center rounded-md bg-brand-surface px-7 py-2 text-sm font-extrabold text-white transition-colors hover:bg-brand-surface_hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#58a6ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#15171e]"
               >
                 {activeTab.ctaText?.trim() || "مشاهده و خرید"}
               </Link>
