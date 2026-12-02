@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getCategoryShell, getCategoryProducts } from "@/lib/graphql";
+import { getCategoryHeroTabs } from "@/lib/graphql/categoryHeroTabs";
 import type { ProductNode } from "@/lib/graphql";
 import CategoryHero from "@/components/Hero";
+import CategoryHeroTabs from "@/components/CategoryHeroTabs";
 import SubcategoryMenu from "@/components/ui/SubcategoryMenu";
 import DynamicProductGrid from "@/components/ProductGrid";
 import Breadcrumbs from "@/components/seo/Breadcrumbs";
@@ -201,9 +203,13 @@ export default async function CategoryArchivePage({
   const { categorySlug, region } = await params;
 
   const categoryPromise = getCategoryShell(categorySlug);
+  const heroTabsPromise = getCategoryHeroTabs(categorySlug);
   const productsPromise = getCategoryProducts(categorySlug, region);
 
-  const category = await categoryPromise;
+  const [category, heroTabs] = await Promise.all([
+    categoryPromise,
+    heroTabsPromise,
+  ]);
 
   if (!category) notFound();
 
@@ -265,6 +271,8 @@ export default async function CategoryArchivePage({
               ]
         }
       />
+
+      <CategoryHeroTabs tabs={heroTabs} />
 
       <header className="sr-only">
         <h1>خرید {name}</h1>
