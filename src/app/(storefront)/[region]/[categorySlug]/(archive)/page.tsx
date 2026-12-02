@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getCategoryShell, getCategoryProducts } from "@/lib/graphql";
 import { getCategoryHeroTabs } from "@/lib/graphql/categoryHeroTabs";
-import type { ProductNode } from "@/lib/graphql";
+import type { ProductNode, HeroTabItem } from "@/lib/graphql";
 import CategoryHero from "@/components/Hero";
 import CategoryHeroTabs from "@/components/CategoryHeroTabs";
 import SubcategoryMenu from "@/components/ui/SubcategoryMenu";
@@ -32,10 +32,12 @@ async function CategoryProductGroups({
   region,
   category,
   productsPromise,
+  heroTabs,
 }: {
   region: string;
   category: any;
   productsPromise: Promise<any[]>;
+  heroTabs: HeroTabItem[];
 }) {
   const allProducts = await productsPromise;
   const subcategories = category.children?.nodes ?? [];
@@ -85,6 +87,8 @@ async function CategoryProductGroups({
     })
     .filter((group: any) => group.products.length > 0);
 
+  const secondBanner = <CategoryHeroTabs tabs={heroTabs} />;
+
   return (
     <>
       {groupedProducts.length > 0 && (
@@ -97,26 +101,33 @@ async function CategoryProductGroups({
             products={standaloneProducts}
             activeRegion={region}
           />
+          {groupedProducts.length === 0 && secondBanner}
         </div>
       )}
 
       {groupedProducts.length > 0 && (
         <div className="mt-2">
-          {groupedProducts.map((group: any) => (
-            <div
-              key={group.id}
-              id={`subcat-${group.slug}`}
-              className="scroll-mt-36 my-6"
-            >
-              <DynamicProductGrid
-                title={group.name}
-                products={group.products}
-                activeRegion={region}
-              />
-            </div>
+          {groupedProducts.map((group: any, index: number) => (
+            <Fragment key={group.id}>
+              <div
+                id={`subcat-${group.slug}`}
+                className="scroll-mt-36 my-6"
+              >
+                <DynamicProductGrid
+                  title={group.name}
+                  products={group.products}
+                  activeRegion={region}
+                />
+              </div>
+
+              {index === 0 && secondBanner}
+            </Fragment>
           ))}
         </div>
       )}
+
+      {groupedProducts.length === 0 && standaloneProducts.length === 0 &&
+        secondBanner}
     </>
   );
 }
@@ -272,8 +283,6 @@ export default async function CategoryArchivePage({
         }
       />
 
-      <CategoryHeroTabs tabs={heroTabs} />
-
       <header className="sr-only">
         <h1>خرید {name}</h1>
       </header>
@@ -289,6 +298,7 @@ export default async function CategoryArchivePage({
           region={region}
           category={category}
           productsPromise={productsPromise}
+          heroTabs={heroTabs}
         />
       </Suspense>
 

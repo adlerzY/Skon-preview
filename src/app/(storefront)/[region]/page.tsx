@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import HomeHero from "@/components/home/HomeHero";
 import HomeFeaturedGrid from "@/components/home/HomeFeaturedGrid";
+import HomeSecondBanner from "@/components/home/HomeSecondBanner";
 import HomeLatestGrid from "@/components/home/HomeLatestGrid";
 import HomeSeoContent from "@/components/home/HomeSeoContent";
 import JsonLd from "@/components/seo/JsonLd";
@@ -50,6 +51,10 @@ export default async function Home({ params }: HomeProps) {
           <HomeFeaturedGrid region={region} />
         </Suspense>
       </section>
+
+      <Suspense fallback={null}>
+        <HomeSecondBanner />
+      </Suspense>
 
       <section className="w-full my-4">
         <div className="flex items-center justify-between mt-5 mb-5">
