@@ -84,8 +84,8 @@ async function loadHeaderPublicNavigationData() {
     `
       ${CATEGORY_BASIC_FIELDS}
       query GetHeaderPublicNavigationData {
-        productCategories(where: { hideEmpty: true, parent: 0 }, first: 15) {
-          nodes { ...CategoryBasicFields }
+        productCategories(where: { hideEmpty: true, parent: 0 }, first: 50) {
+          nodes { ...CategoryBasicFields btlMenuOrder }
         }
         categories(where: { hideEmpty: true, parent: 0 }, first: 15) {
           nodes {
@@ -104,7 +104,15 @@ async function loadHeaderPublicNavigationData() {
     throw new Error("دریافت منوی هدر با خطا مواجه شد");
   }
 
-  const shopNodes: HeaderCategoryNode[] = data?.productCategories?.nodes ?? [];
+  const rawShopNodes: HeaderCategoryNode[] = data?.productCategories?.nodes ?? [];
+  const shopNodes = rawShopNodes
+    .map((cat, index) => ({ cat, index }))
+    .sort((a, b) => {
+      const aOrder = typeof a.cat.btlMenuOrder === "number" ? a.cat.btlMenuOrder : Number.MAX_SAFE_INTEGER;
+      const bOrder = typeof b.cat.btlMenuOrder === "number" ? b.cat.btlMenuOrder : Number.MAX_SAFE_INTEGER;
+      return aOrder - bOrder || a.index - b.index;
+    })
+    .map(({ cat }) => cat);
   const blogNodes: HeaderCategoryNode[] = data?.categories?.nodes ?? [];
 
   return {

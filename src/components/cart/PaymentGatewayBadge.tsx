@@ -38,7 +38,7 @@ export default function PaymentGatewayBadge() {
       <span className="text-xs text-brand-m_khonsa">درگاه پرداخت</span>
       {gateway ? (
         <span className="flex items-center gap-2 text-sm font-bold text-white">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden border border-brand-surface_hover bg-white">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden border border-brand-surface_hover bg-brand-bg">
             {image ? (
               <img src={image} alt={gateway.label} className="h-full w-full object-contain p-1" />
             ) : (

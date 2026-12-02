@@ -109,6 +109,7 @@ export interface ProductNode {
 export interface HeaderCategoryNode {
   name: string;
   slug: string;
+  btlMenuOrder?: number | null;
   image?: { sourceUrl: string } | null;
   categoryImage?: { sourceUrl: string } | null;
 }

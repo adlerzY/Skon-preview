@@ -36,7 +36,7 @@ export default function TrustMarks({
     : "w-[82px] h-[82px]";
 
   const sizes = isFooter ? "64px" : "82px";
-  const paymentLogoBackground = isFooter ? "bg-brand-menu" : "bg-white";
+  const paymentLogoBackground = isFooter ? "bg-brand-menu" : "bg-brand-surface";
 
   return (
     <div

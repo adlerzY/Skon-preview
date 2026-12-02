@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Trash2, Globe, Sliders, Loader2, Minus, Plus, ShoppingCart, RefreshCw,
@@ -13,6 +13,7 @@ import { getClientCookie } from "@/lib/cookies";
 import { LOGGED_IN_COOKIE } from "@/lib/auth/constants";
 import { consumeLoginHandoff, stashCredentialsForLogin } from "@/lib/secureCartStorage";
 import MissingCredentialsForm from "@/components/cart/MissingCredentialsForm";
+import OrdersTable from "@/components/account/OrdersTable";
 import { useToast } from "@/context/ToastContext";
 import PaymentGatewayBadge from "@/components/cart/PaymentGatewayBadge";
 
@@ -32,6 +33,8 @@ export default function CartPage() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [isRevalidating, setIsRevalidating] = useState(false);
+  const [isRedirecting, setIsRedirecting] = useState(false);
+  const [pendingOrders, setPendingOrders] = useState<any[]>([]);
   const handoffConsumedRef = useRef(false);
   const resumeToastShownRef = useRef(false);
   const resumeCheckout = searchParams.get("resumeCheckout") === "1";
@@ -39,6 +42,46 @@ export default function CartPage() {
   useEffect(() => {
     setIsLoggedIn(getClientCookie(LOGGED_IN_COOKIE) === "1");
   }, []);
+
+  const loadPendingOrders = useCallback(async () => {
+    try {
+      const res = await fetch("/api/account/orders?status=PENDING", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      const list: any[] = Array.isArray(data?.orders) ? data.orders : [];
+      setPendingOrders(
+        list.filter((order) => String(order.status).toUpperCase() === "PENDING" && order.retryMode === "pay")
+      );
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setPendingOrders([]);
+      return;
+    }
+
+    void loadPendingOrders();
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      setIsRedirecting(false);
+      void loadPendingOrders();
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") void loadPendingOrders();
+    };
+
+    window.addEventListener("pageshow", handlePageShow);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [isLoggedIn, loadPendingOrders]);
 
   useEffect(() => {
     if (handoffConsumedRef.current || cart.length === 0) return;
@@ -251,6 +294,7 @@ export default function CartPage() {
       }
 
       sessionStorage.removeItem("btl_checkout_idempotency");
+      setIsRedirecting(true);
       clearCart();
       window.location.href = data.redirectUrl;
     } catch {
@@ -260,19 +304,42 @@ export default function CartPage() {
     }
   };
 
-  if (!cart || cart.length === 0) {
+  const pendingSection =
+    pendingOrders.length > 0 ? (
+      <section className="mb-6 flex flex-col gap-3">
+        <h2 className="text-sm font-bold text-brand-m_khonsa">سفارش‌های در انتظار پرداخت</h2>
+        <OrdersTable orders={pendingOrders} downloadableItems={[]} onOrderChanged={loadPendingOrders} />
+      </section>
+    ) : null;
+
+  if (isRedirecting) {
     return (
       <div className="min-h-[400px] flex flex-col items-center justify-center gap-4 bg-brand-bg p-6 text-center">
-        <ShoppingCart size={46} className="text-brand-blue" />
-        <h1 className="text-xl font-bold text-brand-active">سبد خرید شما خالی است!</h1>
-        <p className="text-sm text-brand-surface_m max-w-xs">در حال حاضر هیچ محصولی در سبد خرید شما وجود ندارد.</p>
-        <Link href="/" className="mt-2 bg-brand-blue text-brand-active px-6 py-3 font-bold text-sm hover:bg-[#0062d1] transition-colors">بازگشت به فروشگاه</Link>
+        <Loader2 size={40} className="animate-spin text-brand-blue" />
+        <h1 className="text-xl font-bold text-brand-active">در حال انتقال به درگاه پرداخت...</h1>
+        <p className="text-sm text-brand-surface_m max-w-xs">سفارش شما ثبت شد. لطفاً صفحه را نبندید.</p>
+      </div>
+    );
+  }
+
+  if (!cart || cart.length === 0) {
+    return (
+      <div dir="rtl" className="w-full max-w-site mx-auto px-4 md:px-6">
+        {pendingSection ? <div className="pt-6 md:pt-8">{pendingSection}</div> : null}
+        <div className="min-h-[400px] flex flex-col items-center justify-center gap-4 bg-brand-bg p-6 text-center">
+          <ShoppingCart size={46} className="text-brand-blue" />
+          <h1 className="text-xl font-bold text-brand-active">سبد خرید شما خالی است!</h1>
+          <p className="text-sm text-brand-surface_m max-w-xs">در حال حاضر هیچ محصولی در سبد خرید شما وجود ندارد.</p>
+          <Link href="/" className="mt-2 bg-brand-blue text-brand-active px-6 py-3 font-bold text-sm hover:bg-[#0062d1] transition-colors">بازگشت به فروشگاه</Link>
+        </div>
       </div>
     );
   }
 
   return (
     <div dir="rtl" className="w-full max-w-site mx-auto px-4 md:px-6 py-6 md:py-8 text-brand-active">
+      {pendingSection}
+
       <div className="flex flex-col gap-2 mb-5">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-xl md:text-2xl font-black flex items-center gap-2"><ShoppingCart size={22} /> سبد خرید شما</h1>
@@ -339,14 +406,14 @@ export default function CartPage() {
           <h2 className="font-bold text-sm text-brand-surface_m border-b border-brand-surface_hover pb-3">خلاصه سفارش</h2>
           <div className="flex justify-between items-center text-sm"><span className="text-brand-m_khonsa">قیمت محصولات:</span><span className="font-medium">{totalOriginalPrice.toLocaleString("fa-IR")} تومان</span></div>
           {totalDiscount > 0 && (
-  <div className="flex justify-between items-center text-sm">
-    <span className="text-brand-m_khonsa">سود شما:</span>
-    <span className="text-brand-sabz font-bold">{totalDiscount.toLocaleString("fa-IR")} تومان</span>
-  </div>
-)}
+            <div className="flex justify-between items-center text-sm">
+              <span className="text-brand-m_khonsa">سود شما:</span>
+              <span className="text-brand-sabz font-bold">{totalDiscount.toLocaleString("fa-IR")} تومان</span>
+            </div>
+          )}
           <div className="border-t border-brand-surface_hover" />
           <div className="flex justify-between items-center"><span className="font-bold text-sm">مبلغ قابل پرداخت:</span><div className="flex items-baseline gap-1"><span className="text-2xl font-black text-brand-sabz">{totalPrice.toLocaleString("fa-IR")}</span><span className="text-xs text-brand-surface_m">تومان</span></div></div>
-<PaymentGatewayBadge />
+          <PaymentGatewayBadge />
 
           {!isLoggedIn && <p className="text-[11px] text-brand-zard bg-brand-zard/10 border border-brand-zard/20 p-2.5">برای پرداخت و ایجاد سفارش باید وارد حساب کاربری شوید. سبد خرید مهمان شما حفظ می‌شود.</p>}
           {itemsNeedingCredentials.length > 0 && <p className="text-[11px] text-brand-zard bg-brand-zard/10 border border-brand-zard/20 p-2.5">{itemsNeedingCredentials.length.toLocaleString("fa-IR")} آیتم نیازمند تکمیل اطلاعات است.</p>}
