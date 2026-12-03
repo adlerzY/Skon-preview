@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -12,6 +12,7 @@ import CompleteProfileStep from "./steps/CompleteProfileStep";
 import ForgotPasswordRequestStep from "./steps/ForgotPasswordRequestStep";
 import ForgotPasswordResetStep from "./steps/ForgotPasswordResetStep";
 import AdminTotpGate from "./steps/AdminTotpGate";
+import { warmChallenge } from "@/lib/secureFetch";
 
 type Step =
   | { name: "phone" }
@@ -26,7 +27,7 @@ export default function UnifiedLoginFlow() {
   const searchParams = useSearchParams();
   const fromCart = searchParams.get("returnTo") === "/cart" && searchParams.get("resumeCheckout") === "1";
   const [step, setStep] = useState<Step>({ name: "phone" });
-
+  useEffect(() => { warmChallenge(); }, []);
   const handleAdminTotp = (pendingTicket: string, requiresSetup: boolean) => {
     setStep({ name: "admin-totp", pendingTicket, requiresSetup });
   };

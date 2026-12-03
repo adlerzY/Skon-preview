@@ -5,6 +5,8 @@ import { CREATE_SUPPORT_TICKET_MUTATION } from "@/lib/graphql/auth";
 import { AUTH_TOKEN_COOKIE } from "@/lib/auth/constants";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { readJsonBody, requestBodyErrorResponse } from "@/lib/requestBody";
+import { guardRequest, contentGuard } from "@/lib/security/guard";
+import { getJwtDatabaseId } from "@/lib/auth/jwt";
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
@@ -16,6 +18,10 @@ export async function POST(request: NextRequest) {
   if (!token) {
     return NextResponse.json({ error: "ابتدا وارد حساب کاربری شوید" }, { status: 401 });
   }
+
+  const userKey = getJwtDatabaseId(token);
+  const blockedByGuard = await guardRequest(request, "content", { identifier: userKey ? String(userKey) : null });
+  if (blockedByGuard) return blockedByGuard;
 
   try {
     const body = await readJsonBody(request, 32 * 1024);
@@ -29,6 +35,9 @@ export async function POST(request: NextRequest) {
     if (content.length < 5 || content.length > 10000) {
       return NextResponse.json({ error: "متن تیکت باید بین ۵ تا ۱۰٬۰۰۰ کاراکتر باشد" }, { status: 400 });
     }
+
+    const dirty = await contentGuard(userKey, `${title} ${content}`);
+    if (dirty) return dirty;
 
     const data = await fetchGraphQL(
       CREATE_SUPPORT_TICKET_MUTATION,

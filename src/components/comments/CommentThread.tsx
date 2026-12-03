@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { secureFetch } from "@/lib/secureFetch";
 import { Loader2, Send, MessageCircle, CheckCircle2, LogIn } from "lucide-react";
 import UserAvatar from "@/components/ui/UserAvatar";
 import AdminBadge from "@/components/ui/AdminBadge";
@@ -120,7 +121,7 @@ function CommentCard({
     if (!comment.databaseId) return { ok: false, approved: false };
     setIsSubmitting(true);
     try {
-      const res = await fetch(replyEndpoint, {
+      const res = await secureFetch(replyEndpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ commentId: comment.databaseId, content }),
@@ -231,7 +232,7 @@ export default function CommentThread({
     setPendingNotice(false);
     setIsSubmitting(true);
     try {
-      const res = await fetch(writeEndpoint, {
+      const res = await secureFetch(writeEndpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ postId: targetId, content: trimmed }),

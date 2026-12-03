@@ -6,7 +6,7 @@ import { completeLogin } from "@/lib/auth/completeLogin";
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
-  if (!(await checkRateLimit(`phone-otp-verify:${ip}`, { max: 300, windowMs: 10 * 60 * 1000 }))) {
+  if (!(await checkRateLimit(`phone-otp-verify:${ip}`, { max: 120, windowMs: 10 * 60 * 1000 }))) {
     return NextResponse.json({ error: "تعداد درخواست بیش از حد مجاز است" }, { status: 429 });
   }
 
@@ -19,6 +19,10 @@ export async function POST(request: NextRequest) {
 
     if (!phone || !code) {
       return NextResponse.json({ error: "شماره و کد تأیید الزامی است" }, { status: 400 });
+    }
+
+    if (!(await checkRateLimit(`phone-otp-verify-phone:${phone.replace(/\D/g, "").slice(-10)}`, { max: 12, windowMs: 10 * 60 * 1000 }))) {
+      return NextResponse.json({ error: "تعداد درخواست بیش از حد مجاز است" }, { status: 429 });
     }
 
     const { data, errorMessage } = await fetchGraphQLWithErrors(VERIFY_PHONE_OTP_MUTATION, {

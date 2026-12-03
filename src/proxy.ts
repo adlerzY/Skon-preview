@@ -95,53 +95,36 @@ function originGuard(request: NextRequest): NextResponse | null {
 
 function csrfGuard(request: NextRequest): NextResponse | null {
   const { pathname } = request.nextUrl;
-
-  if (!pathname.startsWith("/api/") || !UNSAFE_METHODS.has(request.method)) {
-    return null;
-  }
-
-  if (CSRF_EXEMPT_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
-    return null;
-  }
+  if (!pathname.startsWith("/api/") || !UNSAFE_METHODS.has(request.method)) return null;
+  if (CSRF_EXEMPT_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return null;
 
   const origin = request.headers.get("origin");
+  if (!origin || origin === "null") return null;
 
-  if (origin) {
-    let host = "";
+  let host = "";
+  try {
+    host = new URL(origin).host;
+  } catch {
+    return null;
+  }
 
-    try {
-      host = new URL(origin).host;
-    } catch {
-      return new NextResponse("Forbidden", { status: 403 });
-    }
+  let siteHost = "";
+  try {
+    siteHost = new URL(SITE_URL).host;
+  } catch {}
 
-    const siteHost = (() => {
-      try {
-        return new URL(SITE_URL).host;
-      } catch {
-        return "";
-      }
-    })();
-
-    const allowed = new Set([
+  const allowed = new Set(
+    [
       request.nextUrl.host,
+      request.headers.get("host"),
+      request.headers.get("x-forwarded-host"),
       siteHost,
-      `www.${siteHost}`,
       siteHost.replace(/^www\./, ""),
-    ]);
+      siteHost ? `www.${siteHost.replace(/^www\./, "")}` : "",
+    ].filter((value): value is string => Boolean(value))
+  );
 
-    return allowed.has(host)
-      ? null
-      : new NextResponse("Forbidden", { status: 403 });
-  }
-
-  const site = request.headers.get("sec-fetch-site");
-
-  if (site && !["same-origin", "same-site", "none"].includes(site)) {
-    return new NextResponse("Forbidden", { status: 403 });
-  }
-
-  return null;
+  return allowed.has(host) ? null : new NextResponse("Forbidden", { status: 403 });
 }
 
 function ensureDeviceCookie(

@@ -6,6 +6,8 @@ import { getPostComments } from "@/lib/graphql/blogComments";
 import { AUTH_TOKEN_COOKIE } from "@/lib/auth/constants";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { readJsonBody, requestBodyErrorResponse } from "@/lib/requestBody";
+import { guardRequest, contentGuard } from "@/lib/security/guard";
+import { getJwtDatabaseId } from "@/lib/auth/jwt";
 
 export async function GET(request: NextRequest) {
   const ip = getClientIp(request);
@@ -33,6 +35,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "ابتدا وارد حساب کاربری شوید" }, { status: 401 });
   }
 
+  const userKey = getJwtDatabaseId(token);
+  const blockedByGuard = await guardRequest(request, "content", { identifier: userKey ? String(userKey) : null });
+  if (blockedByGuard) return blockedByGuard;
+
   try {
     const body = await readJsonBody(request, 32 * 1024);
     const postId = Number(body?.postId);
@@ -44,6 +50,9 @@ export async function POST(request: NextRequest) {
     if (content.length < 2 || content.length > 5000) {
       return NextResponse.json({ error: "متن نظر باید بین ۲ تا ۵٬۰۰۰ کاراکتر باشد" }, { status: 400 });
     }
+
+    const dirty = await contentGuard(userKey, content);
+    if (dirty) return dirty;
 
     const data = await fetchGraphQL(WRITE_BLOG_COMMENT_MUTATION, { postId, content }, [], "no-store", token);
     if (!data?.writeBlogComment?.success) {

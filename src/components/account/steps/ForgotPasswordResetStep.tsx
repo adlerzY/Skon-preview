@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { secureFetch } from "@/lib/secureFetch";
 import { Loader2, ArrowRight, CheckCircle2 } from "lucide-react";
 
 const CODE_LENGTH = 5;
@@ -83,7 +84,7 @@ export default function ForgotPasswordResetStep({
     setIsResending(true);
     setError("");
     try {
-      const res = await fetch("/api/auth/password/request-reset", {
+      const res = await secureFetch("/api/auth/password/request-reset", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier }),

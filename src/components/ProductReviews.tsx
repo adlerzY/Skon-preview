@@ -6,6 +6,7 @@ import { Loader2, LogIn } from "lucide-react";
 import UserAvatar from "@/components/ui/UserAvatar";
 import { useHeaderViewer } from "@/components/Header/HeaderViewerProvider";
 import AdminBadge from "@/components/ui/AdminBadge";
+import { secureFetch } from "@/lib/secureFetch";
 
 interface ReviewNode {
   id: string;
@@ -254,7 +255,7 @@ export default function ProductReviews({
 
     setIsSubmitting(true);
     try {
-      const res = await fetch("/api/reviews/add", {
+      const res = await secureFetch("/api/reviews/add", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ productId, rating, content: trimmedContent }),

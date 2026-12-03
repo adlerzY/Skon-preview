@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { secureFetch } from "@/lib/secureFetch";
 import { Loader2, ArrowRight, KeyRound } from "lucide-react";
 
 export default function ForgotPasswordRequestStep({
@@ -26,7 +27,7 @@ export default function ForgotPasswordRequestStep({
 
     setIsLoading(true);
     try {
-      const res = await fetch("/api/auth/password/request-reset", {
+      const res = await secureFetch("/api/auth/password/request-reset", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier: trimmed }),

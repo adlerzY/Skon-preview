@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { secureFetch } from "@/lib/secureFetch";
 import { Loader2 } from "lucide-react";
 
 interface OrderOption {
@@ -33,7 +34,7 @@ export default function NewTicketForm({ orders }: { orders: OrderOption[] }) {
 
     setIsSubmitting(true);
     try {
-      const res = await fetch("/api/tickets/create", {
+      const res = await secureFetch("/api/tickets/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

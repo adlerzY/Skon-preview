@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { notifyAuthStateChanged } from "@/components/Header/HeaderViewerProvider";
+import { secureFetch } from "@/lib/secureFetch";
 import { Loader2, User, Lock, Eye, EyeOff } from "lucide-react";
 
 const normalizeDigits = (str: string) => {
@@ -44,7 +45,7 @@ export default function CredentialsStep({
 
     setIsLoading(true);
     try {
-      const res = await fetch("/api/auth/phone/login-password", {
+      const res = await secureFetch("/api/auth/phone/login-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier: cleanIdentifier, password }),

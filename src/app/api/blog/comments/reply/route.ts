@@ -5,6 +5,8 @@ import { REPLY_BLOG_COMMENT_MUTATION } from "@/lib/graphql/blog";
 import { AUTH_TOKEN_COOKIE } from "@/lib/auth/constants";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { readJsonBody, requestBodyErrorResponse } from "@/lib/requestBody";
+import { guardRequest, contentGuard } from "@/lib/security/guard";
+import { getJwtDatabaseId } from "@/lib/auth/jwt";
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
@@ -14,6 +16,10 @@ export async function POST(request: NextRequest) {
 
   const token = (await cookies()).get(AUTH_TOKEN_COOKIE)?.value;
   if (!token) return NextResponse.json({ error: "ابتدا وارد حساب کاربری شوید" }, { status: 401 });
+
+  const userKey = getJwtDatabaseId(token);
+  const blockedByGuard = await guardRequest(request, "content", { identifier: userKey ? String(userKey) : null });
+  if (blockedByGuard) return blockedByGuard;
 
   try {
     const body = await readJsonBody(request, 32 * 1024);
@@ -26,6 +32,9 @@ export async function POST(request: NextRequest) {
     if (content.length < 2 || content.length > 5000) {
       return NextResponse.json({ error: "متن پاسخ باید بین ۲ تا ۵٬۰۰۰ کاراکتر باشد" }, { status: 400 });
     }
+
+    const dirty = await contentGuard(userKey, content);
+    if (dirty) return dirty;
 
     const data = await fetchGraphQL(REPLY_BLOG_COMMENT_MUTATION, { commentId, content }, [], "no-store", token);
     if (!data?.replyToBlogComment?.success) {

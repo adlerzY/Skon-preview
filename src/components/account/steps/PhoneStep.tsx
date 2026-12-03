@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { DEFAULT_REGION } from "@/lib/regions";
+import { secureFetch } from "@/lib/secureFetch";
 import { Loader2, Phone } from "lucide-react";
 
 export default function PhoneStep({
@@ -27,7 +28,7 @@ export default function PhoneStep({
 
     setIsLoading(true);
     try {
-      const res = await fetch("/api/auth/phone/request-otp", {
+      const res = await secureFetch("/api/auth/phone/request-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: trimmed, website }),

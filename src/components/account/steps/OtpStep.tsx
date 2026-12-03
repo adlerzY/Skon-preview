@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { notifyAuthStateChanged } from "@/components/Header/HeaderViewerProvider";
+import { secureFetch } from "@/lib/secureFetch";
 import { Loader2, ArrowRight } from "lucide-react";
 
 interface OtpStepProps {
@@ -94,7 +95,7 @@ export default function OtpStep({ phone, initialCooldown, onBack, onNeedsProfile
     setIsResending(true);
     setError("");
     try {
-      const res = await fetch("/api/auth/phone/request-otp", {
+      const res = await secureFetch("/api/auth/phone/request-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone }),
