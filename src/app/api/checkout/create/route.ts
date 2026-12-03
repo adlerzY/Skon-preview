@@ -125,7 +125,7 @@ export async function POST(request: NextRequest) {
     }
 
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
-    const fallbackUrl = `${siteUrl}/checkout/order-pay/${order.databaseId}/?pay_for_order=true&key=${order.orderKey}`;
+    const fallbackUrl = `${siteUrl}/my-account/orders?order=${order.databaseId}`;
     const redirectUrl = order.paymentUrl || fallbackUrl;
 
     return NextResponse.json(

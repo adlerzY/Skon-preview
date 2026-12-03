@@ -204,7 +204,8 @@ export async function getAdminOrdersWithContext(bootstrap: AdminBootstrap, varia
 export async function getAdminOrderWithContext(bootstrap: AdminBootstrap, id: number) {
   assertAdminBootstrapPermission(bootstrap, "orders.read");
   const data = await adminFetch(ADMIN_ORDER_QUERY, { id });
-  return data?.adminOrder ?? null;
+  if (data === null) throw new Error("admin_order_unavailable");
+  return data.adminOrder ?? null;
 }
 
 export async function getAdminTicketsWithContext(bootstrap: AdminBootstrap, variables: Record<string, unknown> = {}) {
