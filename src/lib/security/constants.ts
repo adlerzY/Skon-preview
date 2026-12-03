@@ -1,0 +1,1 @@
+export const DEVICE_COOKIE = "a2b_did";

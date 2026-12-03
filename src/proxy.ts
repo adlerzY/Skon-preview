@@ -1,5 +1,8 @@
+
 import { NextRequest, NextResponse } from "next/server";
 import { KNOWN_REGIONS, DEFAULT_REGION } from "@/lib/regions";
+import { SITE_URL } from "@/lib/seo/site";
+import { DEVICE_COOKIE } from "@/lib/security/constants";
 
 const REGION_COOKIE = "store_region";
 const AUTH_TOKEN_COOKIE = "a2b_auth_token";
@@ -11,11 +14,14 @@ const AUTH_TOKEN_MAX_AGE = 60 * 60 * 24 * 3;
 const WP_GRAPHQL_URL = process.env.NEXT_PUBLIC_WORDPRESS_API_URL;
 const INTERNAL_WP_GRAPHQL_URL = process.env.INTERNAL_WORDPRESS_API_URL;
 const FALLBACK_PROD_URL = "https://api.arena2battle.com/graphql";
+
 const REFRESH_TIMEOUT_MS = 4_000;
 const REFRESH_SUCCESS_COOLDOWN_SECONDS = 90;
 const RECENT_REFRESH_TTL_MS = 60_000;
+
 const REFRESH_QUERY =
   "mutation RefreshToken($refreshToken: String!) { refreshJwtAuthToken(input: { jwtRefreshToken: $refreshToken }) { authToken } }";
+
 const TOUCH_SESSION_QUERY =
   "mutation TouchSession($sessionId: String!) { touchSession(input: { sessionId: $sessionId }) { success } }";
 
@@ -32,6 +38,17 @@ const REFRESH_FREE_API_PREFIXES = [
   "/api/auth",
 ];
 
+const ORIGIN_VERIFY_SECRET = process.env.ORIGIN_VERIFY_SECRET?.trim() || "";
+const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const ORIGIN_EXEMPT_PATHS = ["/api/health", "/api/revalidate"];
+const CSRF_EXEMPT_PREFIXES = ["/api/payment/", "/api/revalidate"];
+const DEVICE_COOKIE_PATHS = [
+  "/my-account",
+  "/cart",
+  "/admin-login",
+  "/api/account/header-context",
+];
+
 const PUBLIC_GRAPHQL_HOST = (() => {
   try {
     return new URL(WP_GRAPHQL_URL || FALLBACK_PROD_URL).host;
@@ -41,27 +58,156 @@ const PUBLIC_GRAPHQL_HOST = (() => {
 })();
 
 const refreshInFlight = new Map<string, Promise<string | null>>();
-const recentRefreshes = new Map<string, { previous: string; token: string; until: number }>();
+const recentRefreshes = new Map<
+  string,
+  { previous: string; token: string; until: number }
+>();
+
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+
+  let diff = 0;
+
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+
+  return diff === 0;
+}
+
+function originGuard(request: NextRequest): NextResponse | null {
+  if (process.env.NODE_ENV !== "production" || !ORIGIN_VERIFY_SECRET) {
+    return null;
+  }
+
+  const { pathname } = request.nextUrl;
+
+  if (ORIGIN_EXEMPT_PATHS.includes(pathname)) {
+    return null;
+  }
+
+  const provided = request.headers.get("x-origin-verify") ?? "";
+
+  return safeEqual(provided, ORIGIN_VERIFY_SECRET)
+    ? null
+    : new NextResponse("Forbidden", { status: 403 });
+}
+
+function csrfGuard(request: NextRequest): NextResponse | null {
+  const { pathname } = request.nextUrl;
+
+  if (!pathname.startsWith("/api/") || !UNSAFE_METHODS.has(request.method)) {
+    return null;
+  }
+
+  if (CSRF_EXEMPT_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+    return null;
+  }
+
+  const origin = request.headers.get("origin");
+
+  if (origin) {
+    let host = "";
+
+    try {
+      host = new URL(origin).host;
+    } catch {
+      return new NextResponse("Forbidden", { status: 403 });
+    }
+
+    const siteHost = (() => {
+      try {
+        return new URL(SITE_URL).host;
+      } catch {
+        return "";
+      }
+    })();
+
+    const allowed = new Set([
+      request.nextUrl.host,
+      siteHost,
+      `www.${siteHost}`,
+      siteHost.replace(/^www\./, ""),
+    ]);
+
+    return allowed.has(host)
+      ? null
+      : new NextResponse("Forbidden", { status: 403 });
+  }
+
+  const site = request.headers.get("sec-fetch-site");
+
+  if (site && !["same-origin", "same-site", "none"].includes(site)) {
+    return new NextResponse("Forbidden", { status: 403 });
+  }
+
+  return null;
+}
+
+function ensureDeviceCookie(
+  request: NextRequest,
+  response: NextResponse
+): void {
+  if (request.cookies.get(DEVICE_COOKIE)?.value) {
+    return;
+  }
+
+  const { pathname } = request.nextUrl;
+
+  if (
+    !DEVICE_COOKIE_PATHS.some(
+      (path) => pathname === path || pathname.startsWith(`${path}/`)
+    )
+  ) {
+    return;
+  }
+
+  response.cookies.set(DEVICE_COOKIE, crypto.randomUUID(), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+}
 
 function isLegacyRoute(pathname: string): boolean {
-  return LEGACY_ROUTE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  return LEGACY_ROUTE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
 }
 
 function resolveEndpoint(): { url: string; hostHeader?: string } {
   const publicUrl = WP_GRAPHQL_URL || FALLBACK_PROD_URL;
-  if (!INTERNAL_WP_GRAPHQL_URL) return { url: publicUrl };
-  return { url: INTERNAL_WP_GRAPHQL_URL, hostHeader: PUBLIC_GRAPHQL_HOST };
+
+  if (!INTERNAL_WP_GRAPHQL_URL) {
+    return { url: publicUrl };
+  }
+
+  return {
+    url: INTERNAL_WP_GRAPHQL_URL,
+    hostHeader: PUBLIC_GRAPHQL_HOST,
+  };
 }
 
 function decodeJwtPayload(token: string): Record<string, unknown> | null {
   try {
     const parts = token.split(".");
-    if (parts.length !== 3) return null;
+
+    if (parts.length !== 3) {
+      return null;
+    }
+
     const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const padded = base64.padEnd(
+      base64.length + ((4 - (base64.length % 4)) % 4),
+      "="
+    );
+
     const decodedBinary = atob(padded);
     const bytes = Uint8Array.from(decodedBinary, (c) => c.charCodeAt(0));
     const jsonString = new TextDecoder().decode(bytes);
+
     return JSON.parse(jsonString);
   } catch {
     return null;
@@ -69,15 +215,24 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
 }
 
 function needsRefresh(token: string | undefined): boolean {
-  if (!token) return false;
+  if (!token) {
+    return false;
+  }
+
   const payload = decodeJwtPayload(token);
-  const exp = payload && typeof payload.exp === "number" ? payload.exp : null;
-  if (!exp) return true;
+  const exp =
+    payload && typeof payload.exp === "number" ? payload.exp : null;
+
+  if (!exp) {
+    return true;
+  }
+
   return Math.floor(Date.now() / 1000) >= exp - 120;
 }
 
 function cooldownActive(value: string | undefined): boolean {
   const until = Number(value || 0);
+
   return Number.isFinite(until) && until > Math.floor(Date.now() / 1000);
 }
 
@@ -87,8 +242,13 @@ async function postGraphQL(
   headers: Record<string, string>
 ): Promise<{ data?: any } | null> {
   const { url, hostHeader } = resolveEndpoint();
+
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REFRESH_TIMEOUT_MS);
+  const timeoutId = setTimeout(
+    () => controller.abort(),
+    REFRESH_TIMEOUT_MS
+  );
+
   try {
     const res = await fetch(url, {
       method: "POST",
@@ -101,7 +261,11 @@ async function postGraphQL(
       cache: "no-store",
       signal: controller.signal,
     });
-    if (!res.ok) return null;
+
+    if (!res.ok) {
+      return null;
+    }
+
     return await res.json().catch(() => null);
   } catch {
     return null;
@@ -110,14 +274,26 @@ async function postGraphQL(
   }
 }
 
-function rememberRefresh(sessionId: string, previous: string, token: string) {
+function rememberRefresh(
+  sessionId: string,
+  previous: string,
+  token: string
+): void {
   const now = Date.now();
+
   if (recentRefreshes.size > 500) {
     for (const [key, entry] of recentRefreshes) {
-      if (entry.until <= now) recentRefreshes.delete(key);
+      if (entry.until <= now) {
+        recentRefreshes.delete(key);
+      }
     }
   }
-  recentRefreshes.set(sessionId, { previous, token, until: now + RECENT_REFRESH_TTL_MS });
+
+  recentRefreshes.set(sessionId, {
+    previous,
+    token,
+    until: now + RECENT_REFRESH_TTL_MS,
+  });
 }
 
 async function refreshAuthToken(
@@ -126,12 +302,20 @@ async function refreshAuthToken(
   previousAuthToken: string
 ): Promise<string | null> {
   const recent = recentRefreshes.get(sessionId);
-  if (recent && recent.previous === previousAuthToken && recent.until > Date.now()) {
+
+  if (
+    recent &&
+    recent.previous === previousAuthToken &&
+    recent.until > Date.now()
+  ) {
     return recent.token;
   }
 
   const existing = refreshInFlight.get(sessionId);
-  if (existing) return existing;
+
+  if (existing) {
+    return existing;
+  }
 
   const operation = (async () => {
     const refreshJson = await postGraphQL(
@@ -143,8 +327,12 @@ async function refreshAuthToken(
         "X-BTL-Previous-Authorization": `Bearer ${previousAuthToken}`,
       }
     );
+
     const newToken = refreshJson?.data?.refreshJwtAuthToken?.authToken;
-    if (typeof newToken !== "string" || !newToken) return null;
+
+    if (typeof newToken !== "string" || !newToken) {
+      return null;
+    }
 
     const touchJson = await postGraphQL(
       TOUCH_SESSION_QUERY,
@@ -156,13 +344,18 @@ async function refreshAuthToken(
         "X-BTL-Previous-Authorization": `Bearer ${previousAuthToken}`,
       }
     );
-    if (touchJson?.data?.touchSession?.success !== true) return null;
+
+    if (touchJson?.data?.touchSession?.success !== true) {
+      return null;
+    }
 
     rememberRefresh(sessionId, previousAuthToken, newToken);
+
     return newToken;
   })();
 
   refreshInFlight.set(sessionId, operation);
+
   try {
     return await operation;
   } finally {
@@ -170,29 +363,49 @@ async function refreshAuthToken(
   }
 }
 
-type RefreshOutcome = { token: string | null; cooldownSeconds: number };
+type RefreshOutcome = {
+  token: string | null;
+  cooldownSeconds: number;
+};
 
-async function applyAuthRefresh(request: NextRequest): Promise<RefreshOutcome> {
+async function applyAuthRefresh(
+  request: NextRequest
+): Promise<RefreshOutcome> {
   const authToken = request.cookies.get(AUTH_TOKEN_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
   const sessionId = request.cookies.get(SESSION_ID_COOKIE)?.value;
   const cooldown = request.cookies.get(REFRESH_COOLDOWN_COOKIE)?.value;
 
-  if (!authToken || !refreshToken || !sessionId || !needsRefresh(authToken) || cooldownActive(cooldown)) {
+  if (
+    !authToken ||
+    !refreshToken ||
+    !sessionId ||
+    !needsRefresh(authToken) ||
+    cooldownActive(cooldown)
+  ) {
     return { token: null, cooldownSeconds: 0 };
   }
 
-  const newToken = await refreshAuthToken(refreshToken, sessionId, authToken);
+  const newToken = await refreshAuthToken(
+    refreshToken,
+    sessionId,
+    authToken
+  );
+
   if (newToken) {
     request.cookies.set(AUTH_TOKEN_COOKIE, newToken);
   }
+
   return {
     token: newToken,
     cooldownSeconds: newToken ? REFRESH_SUCCESS_COOLDOWN_SECONDS : 45,
   };
 }
 
-function finalizeAuthCookie(response: NextResponse, outcome: RefreshOutcome): NextResponse {
+function finalizeAuthCookie(
+  response: NextResponse,
+  outcome: RefreshOutcome
+): NextResponse {
   if (outcome.token) {
     response.cookies.set(AUTH_TOKEN_COOKIE, outcome.token, {
       httpOnly: true,
@@ -202,15 +415,23 @@ function finalizeAuthCookie(response: NextResponse, outcome: RefreshOutcome): Ne
       maxAge: AUTH_TOKEN_MAX_AGE,
     });
   }
+
   if (outcome.cooldownSeconds > 0) {
-    response.cookies.set(REFRESH_COOLDOWN_COOKIE, String(Math.floor(Date.now() / 1000) + outcome.cooldownSeconds), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: outcome.cooldownSeconds,
-    });
+    response.cookies.set(
+      REFRESH_COOLDOWN_COOKIE,
+      String(
+        Math.floor(Date.now() / 1000) + outcome.cooldownSeconds
+      ),
+      {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: outcome.cooldownSeconds,
+      }
+    );
   }
+
   return response;
 }
 
@@ -220,6 +441,7 @@ function needsServerAuth(pathname: string): boolean {
       (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
     );
   }
+
   return (
     pathname.startsWith("/my-account") ||
     pathname.startsWith("/cart") ||
@@ -227,7 +449,7 @@ function needsServerAuth(pathname: string): boolean {
   );
 }
 
-export async function proxy(request: NextRequest) {
+async function proxyInner(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (
@@ -238,18 +460,30 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const hasAuthToken = Boolean(request.cookies.get(AUTH_TOKEN_COOKIE)?.value);
+  const hasAuthToken = Boolean(
+    request.cookies.get(AUTH_TOKEN_COOKIE)?.value
+  );
 
-  if (pathname === "/maintenance" || pathname.startsWith("/maintenance/")) {
-    const refreshed = hasAuthToken ? await applyAuthRefresh(request) : { token: null, cooldownSeconds: 0 };
+  if (
+    pathname === "/maintenance" ||
+    pathname.startsWith("/maintenance/")
+  ) {
+    const refreshed = hasAuthToken
+      ? await applyAuthRefresh(request)
+      : { token: null, cooldownSeconds: 0 };
+
     const response = NextResponse.next({ request });
+
     return finalizeAuthCookie(response, refreshed);
   }
 
-  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isAdminRoute =
+    pathname === "/admin" || pathname.startsWith("/admin/");
+
   if (isAdminRoute && !hasAuthToken) {
     const url = request.nextUrl.clone();
     url.pathname = "/admin-login";
+
     return NextResponse.redirect(url);
   }
 
@@ -260,6 +494,7 @@ export async function proxy(request: NextRequest) {
 
   if (pathname.startsWith("/api")) {
     const response = NextResponse.next({ request });
+
     return finalizeAuthCookie(response, refreshed);
   }
 
@@ -272,17 +507,25 @@ export async function proxy(request: NextRequest) {
 
   if (isNonRegionRoute) {
     const response = NextResponse.next({ request });
+
     return finalizeAuthCookie(response, refreshed);
   }
 
-  const cookieRegion = request.cookies.get(REGION_COOKIE)?.value?.toLowerCase();
+  const cookieRegion = request.cookies
+    .get(REGION_COOKIE)
+    ?.value?.toLowerCase();
+
   const activeRegion =
-    cookieRegion && KNOWN_REGIONS.includes(cookieRegion) ? cookieRegion : DEFAULT_REGION;
+    cookieRegion && KNOWN_REGIONS.includes(cookieRegion)
+      ? cookieRegion
+      : DEFAULT_REGION;
 
   if (pathname === "/") {
     const url = request.nextUrl.clone();
     url.pathname = `/${activeRegion}`;
+
     const response = NextResponse.redirect(url);
+
     return finalizeAuthCookie(response, refreshed);
   }
 
@@ -291,13 +534,30 @@ export async function proxy(request: NextRequest) {
 
   if (KNOWN_REGIONS.includes(firstSegment)) {
     const response = NextResponse.next({ request });
+
     return finalizeAuthCookie(response, refreshed);
   }
 
   const url = request.nextUrl.clone();
   url.pathname = `/${activeRegion}${pathname}`;
+
   const response = NextResponse.redirect(url);
+
   return finalizeAuthCookie(response, refreshed);
+}
+
+export async function proxy(request: NextRequest) {
+  const rejected = originGuard(request) ?? csrfGuard(request);
+
+  if (rejected) {
+    return rejected;
+  }
+
+  const response = await proxyInner(request);
+
+  ensureDeviceCookie(request, response);
+
+  return response;
 }
 
 export const config = {

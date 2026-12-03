@@ -5,6 +5,8 @@ import { WRITE_REVIEW_MUTATION } from "@/lib/graphql/auth";
 import { AUTH_TOKEN_COOKIE } from "@/lib/auth/constants";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { readJsonBody, requestBodyErrorResponse } from "@/lib/requestBody";
+import { guardRequest, contentGuard } from "@/lib/security/guard";
+import { getJwtDatabaseId } from "@/lib/auth/jwt";
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
@@ -19,12 +21,20 @@ export async function POST(request: NextRequest) {
     const cookieStore = await cookies();
     const token = cookieStore.get(AUTH_TOKEN_COOKIE)?.value;
 
-    if (!token) {
-      return NextResponse.json(
-        { error: "برای ثبت نظر ابتدا وارد حساب کاربری خود شوید" },
-        { status: 401 }
-      );
-    }
+ if (!token) {
+  return NextResponse.json(
+    { error: "برای ثبت نظر ابتدا وارد حساب کاربری خود شوید" },
+    { status: 401 }
+  );
+}
+
+const userKey = getJwtDatabaseId(token);
+const blockedByGuard = await guardRequest(request, "content", {
+  identifier: userKey ? String(userKey) : null,
+});
+
+if (blockedByGuard) return blockedByGuard;
+
 
     const body = await readJsonBody(request, 32 * 1024);
     const productId = Number(body?.productId);
@@ -41,6 +51,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "متن نظر باید بین ۳ تا ۱٬۰۰۰ کاراکتر باشد" }, { status: 400 });
     }
 
+    const dirty = await contentGuard(userKey, content); 
+if (dirty) return dirty;
     const data = await fetchGraphQL(
       WRITE_REVIEW_MUTATION,
       { productId, rating, content: content.slice(0, 1000) },
