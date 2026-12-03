@@ -5,12 +5,12 @@ import { REPLY_BLOG_COMMENT_MUTATION } from "@/lib/graphql/blog";
 import { AUTH_TOKEN_COOKIE } from "@/lib/auth/constants";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { readJsonBody, requestBodyErrorResponse } from "@/lib/requestBody";
-import { guardRequest, contentGuard } from "@/lib/security/guard";
+import { guardRequest, contentGuard, markContent } from "@/lib/security/guard";
 import { getJwtDatabaseId } from "@/lib/auth/jwt";
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
-  if (!(await checkRateLimit(`blog-comment-reply:${ip}`, { max: 20, windowMs: 10 * 60 * 1000 }))) {
+  if (!(await checkRateLimit(`blog-comment-reply:${ip}`, { max: 120, windowMs: 10 * 60 * 1000 }))) {
     return NextResponse.json({ error: "تعداد درخواست بیش از حد مجاز است" }, { status: 429 });
   }
 
@@ -33,13 +33,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "متن پاسخ باید بین ۲ تا ۵٬۰۰۰ کاراکتر باشد" }, { status: 400 });
     }
 
-    const dirty = await contentGuard(userKey, content);
+    const dirty = await contentGuard(userKey, content, { target: commentId });
     if (dirty) return dirty;
 
     const data = await fetchGraphQL(REPLY_BLOG_COMMENT_MUTATION, { commentId, content }, [], "no-store", token);
     if (!data?.replyToBlogComment?.success) {
       return NextResponse.json({ error: "ثبت پاسخ با خطا مواجه شد" }, { status: 500 });
     }
+
+    await markContent(userKey, content, commentId);
 
     return NextResponse.json({ success: true, approved: Boolean(data.replyToBlogComment.approved) });
   } catch (error) {

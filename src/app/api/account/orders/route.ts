@@ -2,22 +2,28 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { fetchGraphQL } from "@/lib/graphql";
 import { CUSTOMER_ORDERS_QUERY } from "@/lib/graphql/auth";
-import { AUTH_TOKEN_COOKIE } from "@/lib/auth/constants";
+import { AUTH_TOKEN_COOKIE, SESSION_ID_COOKIE } from "@/lib/auth/constants";
 import { keepVisibleOrder } from "@/lib/orderVisibility";
-import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { checkRateLimit } from "@/lib/rateLimit";
+import { getJwtDatabaseId } from "@/lib/auth/jwt";
 
 const ALL_STATUSES = ["PENDING", "PROCESSING", "ON_HOLD", "COMPLETED", "CANCELLED", "REFUNDED", "FAILED"];
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
 export async function GET(request: NextRequest) {
-  const ip = getClientIp(request);
-  if (!(await checkRateLimit(`order-list:${ip}`, { max: 120, windowMs: 60 * 1000 }))) {
-    return NextResponse.json({ error: "تعداد درخواست بیش از حد مجاز است" }, { status: 429, headers: NO_STORE });
-  }
-
-  const token = (await cookies()).get(AUTH_TOKEN_COOKIE)?.value;
+  const cookieStore = await cookies();
+  const token = cookieStore.get(AUTH_TOKEN_COOKIE)?.value;
   if (!token) {
     return NextResponse.json({ error: "ابتدا وارد حساب کاربری شوید" }, { status: 401, headers: NO_STORE });
+  }
+
+  const userKey = getJwtDatabaseId(token) ?? cookieStore.get(SESSION_ID_COOKIE)?.value;
+  if (!userKey) {
+    return NextResponse.json({ error: "نشست شما معتبر نیست؛ دوباره وارد شوید" }, { status: 401, headers: NO_STORE });
+  }
+
+  if (!(await checkRateLimit(`order-list:${userKey}`, { max: 120, windowMs: 60 * 1000 }))) {
+    return NextResponse.json({ error: "تعداد درخواست بیش از حد مجاز است" }, { status: 429, headers: NO_STORE });
   }
 
   const after = request.nextUrl.searchParams.get("after") || undefined;

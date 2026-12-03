@@ -5,12 +5,12 @@ import { CREATE_SUPPORT_TICKET_MUTATION } from "@/lib/graphql/auth";
 import { AUTH_TOKEN_COOKIE } from "@/lib/auth/constants";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { readJsonBody, requestBodyErrorResponse } from "@/lib/requestBody";
-import { guardRequest, contentGuard } from "@/lib/security/guard";
+import { guardRequest, contentGuard, markContent } from "@/lib/security/guard";
 import { getJwtDatabaseId } from "@/lib/auth/jwt";
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
-  if (!(await checkRateLimit(`ticket-create:${ip}`, { max: 10, windowMs: 10 * 60 * 1000 }))) {
+  if (!(await checkRateLimit(`ticket-create:${ip}`, { max: 60, windowMs: 10 * 60 * 1000 }))) {
     return NextResponse.json({ error: "تعداد درخواست بیش از حد مجاز است" }, { status: 429 });
   }
 
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "متن تیکت باید بین ۵ تا ۱۰٬۰۰۰ کاراکتر باشد" }, { status: 400 });
     }
 
-    const dirty = await contentGuard(userKey, `${title} ${content}`);
+    const dirty = await contentGuard(userKey, `${title} ${content}`, { links: false });
     if (dirty) return dirty;
 
     const data = await fetchGraphQL(
@@ -51,6 +51,8 @@ export async function POST(request: NextRequest) {
     if (!ticketId) {
       return NextResponse.json({ error: "ثبت تیکت با خطا مواجه شد" }, { status: 500 });
     }
+
+    await markContent(userKey, `${title} ${content}`);
 
     return NextResponse.json({ success: true, ticketId });
   } catch (error) {

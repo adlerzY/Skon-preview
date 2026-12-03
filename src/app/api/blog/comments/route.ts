@@ -6,7 +6,7 @@ import { getPostComments } from "@/lib/graphql/blogComments";
 import { AUTH_TOKEN_COOKIE } from "@/lib/auth/constants";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { readJsonBody, requestBodyErrorResponse } from "@/lib/requestBody";
-import { guardRequest, contentGuard } from "@/lib/security/guard";
+import { guardRequest, contentGuard, markContent } from "@/lib/security/guard";
 import { getJwtDatabaseId } from "@/lib/auth/jwt";
 
 export async function GET(request: NextRequest) {
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
-  if (!(await checkRateLimit(`blog-comment-write:${ip}`, { max: 15, windowMs: 10 * 60 * 1000 }))) {
+  if (!(await checkRateLimit(`blog-comment-write:${ip}`, { max: 120, windowMs: 10 * 60 * 1000 }))) {
     return NextResponse.json({ error: "تعداد درخواست بیش از حد مجاز است" }, { status: 429 });
   }
 
@@ -51,13 +51,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "متن نظر باید بین ۲ تا ۵٬۰۰۰ کاراکتر باشد" }, { status: 400 });
     }
 
-    const dirty = await contentGuard(userKey, content);
+    const dirty = await contentGuard(userKey, content, { target: postId });
     if (dirty) return dirty;
 
     const data = await fetchGraphQL(WRITE_BLOG_COMMENT_MUTATION, { postId, content }, [], "no-store", token);
     if (!data?.writeBlogComment?.success) {
       return NextResponse.json({ error: "ثبت نظر با خطا مواجه شد" }, { status: 500 });
     }
+
+    await markContent(userKey, content, postId);
 
     return NextResponse.json({ success: true, approved: Boolean(data.writeBlogComment.approved) });
   } catch (error) {

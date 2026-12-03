@@ -26,7 +26,7 @@ function errorResponse(code: string, error: string, status: number, extra: Recor
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
-  if (!(await checkRateLimit(`checkout:${ip}`, { max: 40, windowMs: 10 * 60 * 1000 }))) {
+  if (!(await checkRateLimit(`checkout:${ip}`, { max: 300, windowMs: 10 * 60 * 1000 }))) {
     const response = errorResponse("RATE_LIMITED", "تعداد درخواست بیش از حد مجاز است", 429, { retryAfter: 600 });
     response.headers.set("Retry-After", "600");
     return response;

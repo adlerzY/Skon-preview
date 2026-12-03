@@ -5,12 +5,12 @@ import { WRITE_REVIEW_MUTATION } from "@/lib/graphql/auth";
 import { AUTH_TOKEN_COOKIE } from "@/lib/auth/constants";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { readJsonBody, requestBodyErrorResponse } from "@/lib/requestBody";
-import { guardRequest, contentGuard } from "@/lib/security/guard";
+import { guardRequest, contentGuard, markContent } from "@/lib/security/guard";
 import { getJwtDatabaseId } from "@/lib/auth/jwt";
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
-  if (!(await checkRateLimit(`review:${ip}`, { max: 5, windowMs: 15 * 60 * 1000 }))) {
+  if (!(await checkRateLimit(`review:${ip}`, { max: 60, windowMs: 15 * 60 * 1000 }))) {
     return NextResponse.json(
       { error: "تعداد نظرات ثبت‌شده بیش از حد مجاز است. کمی بعد دوباره تلاش کنید" },
       { status: 429, headers: { "Retry-After": "900" } }
@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "متن نظر باید بین ۳ تا ۱٬۰۰۰ کاراکتر باشد" }, { status: 400 });
     }
 
-    const dirty = await contentGuard(userKey, content);
+    const dirty = await contentGuard(userKey, content, { target: productId });
     if (dirty) return dirty;
 
     const data = await fetchGraphQL(
@@ -66,6 +66,8 @@ export async function POST(request: NextRequest) {
         { status: 500 }
       );
     }
+
+    await markContent(userKey, content, productId);
 
     return NextResponse.json({
       success: true,

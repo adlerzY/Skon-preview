@@ -21,10 +21,10 @@ interface Policy {
 }
 
 const POLICIES: Record<GuardScope, Policy> = {
-  "otp-request":   { window: 600,  ip: [12, 80],  device: [3, 8],   id: [3, 5],   global: 400,  failIp: 999, failId: 999 },
-  "login":         { window: 600,  ip: [30, 200], device: [10, 30], id: [6, 20],  global: 1500, failIp: 8,   failId: 3 },
-  "reset-request": { window: 600,  ip: [8, 40],   device: [3, 8],   id: [3, 5],   global: 200,  failIp: 999, failId: 999 },
-  "content":       { window: 3600, ip: [15, 100], device: [8, 40],  id: [10, 60], global: 800,  failIp: 999, failId: 999 },
+  "otp-request":   { window: 600,  ip: [100, 500], device: [3, 8],   id: [3, 5],   global: 400,  failIp: 999, failId: 999 },
+  "login":         { window: 600,  ip: [120, 600], device: [10, 30], id: [6, 20],  global: 1500, failIp: 120, failId: 3 },
+  "reset-request": { window: 600,  ip: [60, 300],  device: [3, 8],   id: [3, 5],   global: 200,  failIp: 999, failId: 999 },
+  "content":       { window: 3600, ip: [120, 600],  device: [8, 40],  id: [10, 60], global: 800,  failIp: 999, failId: 999 },
 };
 
 const PASS_TTL_SECONDS = 10 * 60;
