@@ -53,6 +53,7 @@ function itemsMatch(a: NewCartItem, b: CartItem): boolean {
     a.deliveryMethod === b.deliveryMethod &&
     (a.region || "") === (b.region || "") &&
     (ac.email || "") === (bc.email || "") &&
+    (ac.password || "") === (bc.password || "") &&
     (ac.battleTag || "") === (bc.battleTag || "")
   );
 }
@@ -322,7 +323,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [clearSensitiveCredentials, commit]);
 
   const totalPrice = useMemo(() => cart.reduce((sum, item) => sum + item.price * item.quantity, 0), [cart]);
-
   const totalQuantity = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
 
   const value = useMemo<CartContextType>(
