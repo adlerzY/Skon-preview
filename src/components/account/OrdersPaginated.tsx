@@ -140,7 +140,7 @@ export default function OrdersPaginated({
   useEffect(() => {
     if (!shouldPoll) return;
 
-    let timer: ReturnType<typeof window.setTimeout> | null = null;
+    let timer: number | null = null;
     let cancelled = false;
 
     const scheduleNext = () => {
