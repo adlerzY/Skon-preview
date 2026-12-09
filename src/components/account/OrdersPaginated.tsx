@@ -20,7 +20,7 @@ interface OrdersResponse {
 }
 
 const POLL_MS = 7000;
-const MAX_POLLS = 12;
+const MAX_POLLS = 60;
 const SEARCH_DEBOUNCE_MS = 400;
 
 const STATUS_OPTIONS = [

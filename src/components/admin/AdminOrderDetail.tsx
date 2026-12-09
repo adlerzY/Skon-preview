@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useAdminContext } from "./AdminContext";
 import {
@@ -110,7 +110,7 @@ export default function AdminOrderDetail({ order: initialOrder, id }: { order?: 
     setStatus(data.status);
   };
 
-  const postOrder = async (body: Record<string, unknown>) => {
+  const postOrder = useCallback(async (body: Record<string, unknown>) => {
     const response = await fetch("/api/admin/orders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -119,7 +119,7 @@ export default function AdminOrderDetail({ order: initialOrder, id }: { order?: 
     const data = await response.json();
     if (!response.ok) throw new Error(data?.error || "عملیات سفارش انجام نشد");
     return data;
-  };
+  }, []);
 
   const postCdKey = async (body: Record<string, unknown>) => {
     const response = await fetch("/api/admin/cdkeys", {
@@ -269,6 +269,45 @@ export default function AdminOrderDetail({ order: initialOrder, id }: { order?: 
     }
   };
 
+  useEffect(() => {
+    if (!order || order.paymentStatus !== "paid" || !permissions.includes("orders.fulfill")) return;
+
+    const pending = order.items.filter(
+      (item) =>
+        item.deliveryMethod !== "code" &&
+        !item.credentialsWiped &&
+        credentials[item.databaseId] === undefined
+    );
+
+    if (!pending.length) return;
+
+    let active = true;
+
+    (async () => {
+      for (const item of pending) {
+        try {
+          const data = await postOrder({
+            action: "revealCredentials",
+            orderId: order.databaseId,
+            itemId: item.databaseId,
+          });
+          const list = data?.adminRevealOrderCredentials?.credentials;
+
+          if (active && Array.isArray(list)) {
+            setCredentials((previous) => ({
+              ...previous,
+              [item.databaseId]: list,
+            }));
+          }
+        } catch {}
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [order?.databaseId, order?.paymentStatus, order?.items, permissions, postOrder]);
+
   if (!order) {
     return (
       <AdminPage>
@@ -407,15 +446,13 @@ export default function AdminOrderDetail({ order: initialOrder, id }: { order?: 
                         ) : (
                           <p className="text-[12px] text-brand-m_khonsa">اطلاعات ورودی برای این آیتم ثبت نشده است.</p>
                         )
-                      ) : item.credentialTypes.length > 0 ? (
+                      ) : !item.credentialsWiped ? (
                         <AdminButton onClick={() => void revealCredentials(item)} disabled={credBusy === item.databaseId}>
                           نمایش اطلاعات ورود
                         </AdminButton>
                       ) : (
                         <p className="text-[12px] text-brand-m_khonsa">
-                          {item.credentialsWiped
-                            ? "اطلاعات ورود ۲۴ ساعت پس از تکمیل حذف شده است."
-                            : "اطلاعات ورودی برای این آیتم ثبت نشده است."}
+                          اطلاعات ورود ۲۴ ساعت پس از تکمیل حذف شده است.
                         </p>
                       )}
 

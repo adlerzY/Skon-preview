@@ -84,7 +84,7 @@ interface PollableOrder extends OrderStatusInput {
 
 export function orderNeedsPolling(order: PollableOrder): boolean {
   if (resolveOrderDisplay(order).isAwaiting) return true;
-  if (String(order.status ?? "").toUpperCase() !== "PROCESSING") return false;
+  if (!["PROCESSING", "COMPLETED"].includes(String(order.status ?? "").toUpperCase())) return false;
   return (order.lineItems?.nodes ?? []).some(
     (item) => item.metaData?.find((meta) => meta.key === "روش تحویل")?.value === "code" && !item.cdkeyReady
   );
