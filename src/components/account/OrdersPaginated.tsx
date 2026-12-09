@@ -20,7 +20,8 @@ interface OrdersResponse {
 }
 
 const POLL_MS = 7000;
-const MAX_POLLS = 12;
+const SLOW_POLL_MS = 15000;
+const FAST_POLL_LIMIT = 12;
 const SEARCH_DEBOUNCE_MS = 400;
 
 const STATUS_OPTIONS = [
@@ -139,13 +140,22 @@ export default function OrdersPaginated({
   useEffect(() => {
     if (!shouldPoll) return;
 
-    const timer = window.setInterval(async () => {
-      if (extendedRef.current || document.visibilityState === "hidden") return;
-      if (pollCountRef.current >= MAX_POLLS) {
-        window.clearInterval(timer);
+    let timer: ReturnType<typeof window.setTimeout> | null = null;
+    let cancelled = false;
+
+    const scheduleNext = () => {
+      if (cancelled) return;
+      const delay = pollCountRef.current < FAST_POLL_LIMIT ? POLL_MS : SLOW_POLL_MS;
+      timer = window.setTimeout(() => void poll(), delay);
+    };
+
+    const poll = async () => {
+      if (cancelled) return;
+
+      if (extendedRef.current || document.visibilityState === "hidden" || pollInFlightRef.current) {
+        scheduleNext();
         return;
       }
-      if (pollInFlightRef.current) return;
 
       pollInFlightRef.current = true;
       pollCountRef.current += 1;
@@ -155,19 +165,26 @@ export default function OrdersPaginated({
       try {
         const data = await requestOrders(requestedStatus, requestedSearch);
         if (
-          extendedRef.current ||
-          statusRef.current !== requestedStatus ||
-          searchRef.current !== requestedSearch
-        ) return;
-        applyFirstPage(data);
+          !cancelled &&
+          !extendedRef.current &&
+          statusRef.current === requestedStatus &&
+          searchRef.current === requestedSearch
+        ) {
+          applyFirstPage(data);
+        }
       } catch {
       } finally {
         pollInFlightRef.current = false;
-        if (pollCountRef.current >= MAX_POLLS) window.clearInterval(timer);
+        scheduleNext();
       }
-    }, POLL_MS);
+    };
 
-    return () => window.clearInterval(timer);
+    scheduleNext();
+
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+    };
   }, [shouldPoll, applyFirstPage]);
 
   const reload = useCallback(async () => {
