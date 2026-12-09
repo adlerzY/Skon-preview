@@ -20,7 +20,7 @@ interface OrdersResponse {
 }
 
 const POLL_MS = 7000;
-const MAX_POLLS = 60;
+const MAX_POLLS = 12;
 const SEARCH_DEBOUNCE_MS = 400;
 
 const STATUS_OPTIONS = [
@@ -78,6 +78,7 @@ export default function OrdersPaginated({
   const searchRef = useRef(search);
   const extendedRef = useRef(false);
   const pollCountRef = useRef(0);
+  const pollInFlightRef = useRef(false);
   const firstRunRef = useRef(true);
   const lastSearchRef = useRef("");
 
@@ -137,17 +138,35 @@ export default function OrdersPaginated({
 
   useEffect(() => {
     if (!shouldPoll) return;
+
     const timer = window.setInterval(async () => {
-      if (extendedRef.current || pollCountRef.current >= MAX_POLLS || document.visibilityState === "hidden") return;
+      if (extendedRef.current || document.visibilityState === "hidden") return;
+      if (pollCountRef.current >= MAX_POLLS) {
+        window.clearInterval(timer);
+        return;
+      }
+      if (pollInFlightRef.current) return;
+
+      pollInFlightRef.current = true;
       pollCountRef.current += 1;
       const requestedStatus = statusRef.current;
       const requestedSearch = searchRef.current;
+
       try {
         const data = await requestOrders(requestedStatus, requestedSearch);
-        if (extendedRef.current || statusRef.current !== requestedStatus || searchRef.current !== requestedSearch) return;
+        if (
+          extendedRef.current ||
+          statusRef.current !== requestedStatus ||
+          searchRef.current !== requestedSearch
+        ) return;
         applyFirstPage(data);
-      } catch {}
+      } catch {
+      } finally {
+        pollInFlightRef.current = false;
+        if (pollCountRef.current >= MAX_POLLS) window.clearInterval(timer);
+      }
     }, POLL_MS);
+
     return () => window.clearInterval(timer);
   }, [shouldPoll, applyFirstPage]);
 
