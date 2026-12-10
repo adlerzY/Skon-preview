@@ -19,6 +19,11 @@ interface OrdersResponse {
   downloadableItems: any[];
 }
 
+interface OrderFilters {
+  status: string;
+  search: string;
+}
+
 const POLL_MS = 7000;
 const SLOW_POLL_MS = 15000;
 const FAST_POLL_LIMIT = 12;
@@ -39,14 +44,22 @@ async function requestOrders(
   status: string,
   search: string,
   after?: string | null,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<OrdersResponse> {
   const params = new URLSearchParams({ status });
   if (search) params.set("search", search);
   if (after) params.set("after", after);
-  const res = await fetch(`/api/account/orders?${params.toString()}`, { cache: "no-store", signal });
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data) throw new Error(data?.error || "orders_request_failed");
+
+  const response = await fetch(`/api/account/orders?${params.toString()}`, {
+    cache: "no-store",
+    signal,
+  });
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok || !data) {
+    throw new Error(data?.error || "orders_request_failed");
+  }
+
   return {
     orders: Array.isArray(data.orders) ? data.orders : [],
     pageInfo: data.pageInfo ?? { hasNextPage: false, endCursor: null },
@@ -72,30 +85,44 @@ export default function OrdersPaginated({
   const [downloads, setDownloads] = useState(downloadableItems);
   const [status, setStatus] = useState("ALL");
   const [search, setSearch] = useState("");
+  const [appliedFilters, setAppliedFilters] = useState<OrderFilters>({
+    status: "ALL",
+    search: "",
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-  const abortRef = useRef<AbortController | null>(null);
-  const statusRef = useRef(status);
-  const searchRef = useRef(search);
+
+  const trimmedSearch = search.trim();
+  const filtersAreApplied =
+    appliedFilters.status === status && appliedFilters.search === trimmedSearch;
+
+  // Active list requests (filter changes, refreshes and pagination) share one owner.
+  const ownerAbortRef = useRef<AbortController | null>(null);
+  const pollAbortRef = useRef<AbortController | null>(null);
+  // Invalidates poll/reload/page requests as soon as a newer list operation starts.
+  const generationRef = useRef(0);
+  // The filters that actually produced the currently displayed list.
+  const appliedFiltersRef = useRef<OrderFilters>({ status: "ALL", search: "" });
+  // Latest user-selected filters, updated outside render for async callbacks.
+  const desiredFiltersRef = useRef<OrderFilters>({ status: "ALL", search: "" });
+  const lastSearchRef = useRef("");
   const extendedRef = useRef(false);
   const pollCountRef = useRef(0);
-  const pollInFlightRef = useRef(false);
-  const firstRunRef = useRef(true);
-  const lastSearchRef = useRef("");
 
-  statusRef.current = status;
-  searchRef.current = search.trim();
+  useEffect(() => {
+    desiredFiltersRef.current = { status, search: trimmedSearch };
+  }, [status, trimmedSearch]);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => () => ownerAbortRef.current?.abort(), []);
 
   const banner = useMemo(
     () => resolvePaymentBanner(paymentResult, paymentOrderId, orders),
-    [paymentResult, paymentOrderId, orders]
+    [paymentResult, paymentOrderId, orders],
   );
 
   const shouldPoll = useMemo(
     () => Boolean(banner?.polling) || orders.some(orderNeedsPolling),
-    [banner, orders]
+    [banner, orders],
   );
 
   const applyFirstPage = useCallback((data: OrdersResponse) => {
@@ -106,37 +133,68 @@ export default function OrdersPaginated({
 
   const loadFirstPage = useCallback(
     async (nextStatus: string, nextSearch: string) => {
-      abortRef.current?.abort();
+      const generation = generationRef.current + 1;
+      generationRef.current = generation;
+
+      pollAbortRef.current?.abort();
+      pollAbortRef.current = null;
+      ownerAbortRef.current?.abort();
       const controller = new AbortController();
-      abortRef.current = controller;
-      extendedRef.current = false;
-      pollCountRef.current = 0;
+      ownerAbortRef.current = controller;
+
       setIsLoading(true);
       setError("");
+
       try {
-        const data = await requestOrders(nextStatus, nextSearch, null, controller.signal);
-        if (!controller.signal.aborted) applyFirstPage(data);
+        const data = await requestOrders(
+          nextStatus,
+          nextSearch,
+          null,
+          controller.signal,
+        );
+
+        if (controller.signal.aborted || generationRef.current !== generation) return;
+
+        const committedFilters = { status: nextStatus, search: nextSearch };
+        appliedFiltersRef.current = committedFilters;
+        setAppliedFilters(committedFilters);
+        extendedRef.current = false;
+        pollCountRef.current = 0;
+        applyFirstPage(data);
       } catch {
-        if (!controller.signal.aborted) setError("دریافت سفارش‌ها انجام نشد؛ دوباره تلاش کنید");
+        if (!controller.signal.aborted && generationRef.current === generation) {
+          setError("دریافت سفارش‌ها انجام نشد؛ دوباره تلاش کنید");
+        }
       } finally {
-        if (!controller.signal.aborted) setIsLoading(false);
+        if (ownerAbortRef.current === controller) {
+          ownerAbortRef.current = null;
+        }
+        if (!controller.signal.aborted && generationRef.current === generation) {
+          setIsLoading(false);
+        }
       }
     },
-    [applyFirstPage]
+    [applyFirstPage],
   );
 
+  // Search stays debounced; status changes are applied immediately.
   useEffect(() => {
-    if (firstRunRef.current) {
-      firstRunRef.current = false;
+    if (appliedFilters.status === status && appliedFilters.search === trimmedSearch) {
+      lastSearchRef.current = trimmedSearch;
       return;
     }
-    const trimmed = search.trim();
-    const delay = trimmed !== lastSearchRef.current ? SEARCH_DEBOUNCE_MS : 0;
-    lastSearchRef.current = trimmed;
-    const timer = window.setTimeout(() => void loadFirstPage(status, trimmed), delay);
-    return () => window.clearTimeout(timer);
-  }, [status, search, loadFirstPage]);
 
+    const delay = trimmedSearch !== lastSearchRef.current ? SEARCH_DEBOUNCE_MS : 0;
+    lastSearchRef.current = trimmedSearch;
+
+    const timer = window.setTimeout(() => {
+      void loadFirstPage(status, trimmedSearch);
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+  }, [status, trimmedSearch, appliedFilters.status, appliedFilters.search, loadFirstPage]);
+
+  // Polling never competes with a list-owning request and cannot overwrite a newer result.
   useEffect(() => {
     if (!shouldPoll) return;
 
@@ -152,29 +210,52 @@ export default function OrdersPaginated({
     const poll = async () => {
       if (cancelled) return;
 
-      if (extendedRef.current || document.visibilityState === "hidden" || pollInFlightRef.current) {
+      const desiredFilters = desiredFiltersRef.current;
+      const appliedFilters = appliedFiltersRef.current;
+      const hasUnappliedFilters =
+        desiredFilters.status !== appliedFilters.status ||
+        desiredFilters.search !== appliedFilters.search;
+
+      if (
+        ownerAbortRef.current ||
+        hasUnappliedFilters ||
+        extendedRef.current ||
+        document.visibilityState === "hidden"
+      ) {
         scheduleNext();
         return;
       }
 
-      pollInFlightRef.current = true;
+      const generation = generationRef.current;
+      const { status: pollStatus, search: pollSearch } = appliedFiltersRef.current;
       pollCountRef.current += 1;
-      const requestedStatus = statusRef.current;
-      const requestedSearch = searchRef.current;
+
+      const controller = new AbortController();
+      pollAbortRef.current = controller;
 
       try {
-        const data = await requestOrders(requestedStatus, requestedSearch);
+        const data = await requestOrders(
+          pollStatus,
+          pollSearch,
+          null,
+          controller.signal,
+        );
+
         if (
           !cancelled &&
+          !controller.signal.aborted &&
+          !ownerAbortRef.current &&
           !extendedRef.current &&
-          statusRef.current === requestedStatus &&
-          searchRef.current === requestedSearch
+          generationRef.current === generation
         ) {
           applyFirstPage(data);
         }
       } catch {
+        // A failed or superseded background poll must not replace visible data.
       } finally {
-        pollInFlightRef.current = false;
+        if (pollAbortRef.current === controller) {
+          pollAbortRef.current = null;
+        }
         scheduleNext();
       }
     };
@@ -183,40 +264,113 @@ export default function OrdersPaginated({
 
     return () => {
       cancelled = true;
+      pollAbortRef.current?.abort();
+      pollAbortRef.current = null;
       if (timer !== null) window.clearTimeout(timer);
     };
   }, [shouldPoll, applyFirstPage]);
 
+  // Called after order actions; it supersedes stale list/poll requests and refreshes the
+  // current selection. If a filter request is already in flight, refresh its latest target.
   const reload = useCallback(async () => {
-    extendedRef.current = false;
-    pollCountRef.current = 0;
-    try {
-      applyFirstPage(await requestOrders(statusRef.current, searchRef.current));
-    } catch {}
-  }, [applyFirstPage]);
+    const desiredFilters = desiredFiltersRef.current;
+    const appliedFilters = appliedFiltersRef.current;
+    const hasUnappliedFilters =
+      desiredFilters.status !== appliedFilters.status ||
+      desiredFilters.search !== appliedFilters.search;
+    const filters =
+      ownerAbortRef.current || hasUnappliedFilters
+        ? { ...desiredFilters }
+        : { ...appliedFilters };
 
-  const handleLoadMore = async () => {
-    if (!pageInfo.endCursor || isLoading) return;
-    abortRef.current?.abort();
+    const generation = generationRef.current + 1;
+    generationRef.current = generation;
+
+    pollAbortRef.current?.abort();
+    pollAbortRef.current = null;
+    ownerAbortRef.current?.abort();
     const controller = new AbortController();
-    abortRef.current = controller;
-    extendedRef.current = true;
+    ownerAbortRef.current = controller;
+
     setIsLoading(true);
     setError("");
-    try {
-      const data = await requestOrders(status, search.trim(), pageInfo.endCursor, controller.signal);
-      if (!controller.signal.aborted) {
-        setOrders((previous) => [...previous, ...data.orders]);
-        setPageInfo(data.pageInfo);
-      }
-    } catch {
-      if (!controller.signal.aborted) setError("دریافت سفارش‌های بیشتر انجام نشد؛ دوباره تلاش کنید");
-    } finally {
-      if (!controller.signal.aborted) setIsLoading(false);
-    }
-  };
 
-  const searching = search.trim().length > 0;
+    try {
+      const data = await requestOrders(filters.status, filters.search, null, controller.signal);
+
+      if (controller.signal.aborted || generationRef.current !== generation) return;
+
+      appliedFiltersRef.current = filters;
+      setAppliedFilters(filters);
+      extendedRef.current = false;
+      pollCountRef.current = 0;
+      applyFirstPage(data);
+    } catch {
+      if (!controller.signal.aborted && generationRef.current === generation) {
+        setError("بروزرسانی سفارش‌ها انجام نشد؛ دوباره تلاش کنید");
+      }
+    } finally {
+      if (ownerAbortRef.current === controller) {
+        ownerAbortRef.current = null;
+      }
+      if (!controller.signal.aborted && generationRef.current === generation) {
+        setIsLoading(false);
+      }
+    }
+  }, [applyFirstPage]);
+
+  const handleLoadMore = useCallback(async () => {
+    if (
+      !pageInfo.endCursor ||
+      isLoading ||
+      !filtersAreApplied ||
+      ownerAbortRef.current
+    ) {
+      return;
+    }
+
+    const filters = { ...appliedFiltersRef.current };
+    const cursor = pageInfo.endCursor;
+    const generation = generationRef.current + 1;
+    generationRef.current = generation;
+
+    pollAbortRef.current?.abort();
+    pollAbortRef.current = null;
+    ownerAbortRef.current?.abort();
+    const controller = new AbortController();
+    ownerAbortRef.current = controller;
+
+    setIsLoading(true);
+    setError("");
+
+    try {
+      const data = await requestOrders(
+        filters.status,
+        filters.search,
+        cursor,
+        controller.signal,
+      );
+
+      if (controller.signal.aborted || generationRef.current !== generation) return;
+
+      setOrders((previous) => [...previous, ...data.orders]);
+      setPageInfo(data.pageInfo);
+      extendedRef.current = true;
+    } catch {
+      if (!controller.signal.aborted && generationRef.current === generation) {
+        setError("دریافت سفارش‌های بیشتر انجام نشد؛ دوباره تلاش کنید");
+      }
+    } finally {
+      if (ownerAbortRef.current === controller) {
+        ownerAbortRef.current = null;
+      }
+      if (!controller.signal.aborted && generationRef.current === generation) {
+        setIsLoading(false);
+      }
+    }
+  }, [pageInfo.endCursor, isLoading, filtersAreApplied]);
+
+  const searching = trimmedSearch.length > 0;
 
   return (
     <div className="flex flex-col gap-3">
@@ -259,7 +413,7 @@ export default function OrdersPaginated({
         <button
           type="button"
           onClick={handleLoadMore}
-          disabled={isLoading}
+          disabled={isLoading || !filtersAreApplied}
           className="self-center mt-2 bg-brand-surface hover:bg-brand-surface_hover border border-brand-surface_hover text-brand-m_khonsa hover:text-white text-sm font-bold px-6 py-2.5 transition-colors disabled:opacity-60 flex items-center gap-2"
         >
           {isLoading && <Loader2 size={14} className="animate-spin" />}

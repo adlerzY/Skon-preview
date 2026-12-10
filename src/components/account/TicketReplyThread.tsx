@@ -34,53 +34,64 @@ export default function TicketReplyThread({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const lastIdRef = useRef(maxReplyId(replies));
-  const statusCallbackRef = useRef(onStatusChange);
   const closedRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const statusCallbackRef = useRef(onStatusChange);
 
-  statusCallbackRef.current = onStatusChange;
+  // همیشه آخرین callback را نگه می‌دارد؛ در Effect به‌روز می‌شود نه در Render.
+  useEffect(() => {
+    statusCallbackRef.current = onStatusChange;
+  }, [onStatusChange]);
 
-  const fetchUpdates = useCallback(
-    async (signal?: AbortSignal) => {
-      try {
-        const res = await fetch(`/api/tickets/${ticketId}/updates?after=${lastIdRef.current}`, {
-          cache: "no-store",
-          signal,
+  // هر فراخوانی، درخواست قبلی در جریان را لغو می‌کند (آخرین درخواست برنده است).
+  const fetchUpdates = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const res = await fetch(`/api/tickets/${ticketId}/updates?after=${lastIdRef.current}`, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (controller.signal.aborted) return;
+
+      const incoming: ReplyNode[] = Array.isArray(data?.replies) ? data.replies : [];
+
+      if (incoming.length > 0) {
+        lastIdRef.current = Math.max(lastIdRef.current, maxReplyId(incoming));
+        setItems((previous) => {
+          const seen = new Set(previous.map((reply) => reply.id));
+          const fresh = incoming.filter((reply) => !seen.has(reply.id));
+          return fresh.length > 0 ? [...previous, ...fresh] : previous;
         });
-        if (!res.ok) return;
-        const data = await res.json();
-        const incoming: ReplyNode[] = Array.isArray(data?.replies) ? data.replies : [];
+      }
 
-        if (incoming.length > 0) {
-          lastIdRef.current = Math.max(lastIdRef.current, maxReplyId(incoming));
-          setItems((previous) => {
-            const seen = new Set(previous.map((reply) => reply.id));
-            const fresh = incoming.filter((reply) => !seen.has(reply.id));
-            return fresh.length > 0 ? [...previous, ...fresh] : previous;
-          });
-        }
-
-        if (typeof data?.ticketStatus === "string") {
-          closedRef.current = data.ticketStatus === "closed";
-          statusCallbackRef.current?.(data.ticketStatus);
-        }
-      } catch {}
-    },
-    [ticketId]
-  );
+      if (typeof data?.ticketStatus === "string") {
+        closedRef.current = data.ticketStatus === "closed";
+        statusCallbackRef.current?.(data.ticketStatus);
+      }
+    } catch {
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+    }
+  }, [ticketId]);
 
   useEffect(() => {
-    const controller = new AbortController();
-
     const tick = () => {
       if (document.visibilityState !== "visible" || closedRef.current) return;
-      void fetchUpdates(controller.signal);
+      // اگر درخواستی هنوز در جریان است، منتظر آن می‌مانیم.
+      if (abortRef.current) return;
+      void fetchUpdates();
     };
 
     const interval = window.setInterval(tick, POLL_INTERVAL_MS);
     document.addEventListener("visibilitychange", tick);
 
     return () => {
-      controller.abort();
+      abortRef.current?.abort();
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", tick);
     };

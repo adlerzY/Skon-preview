@@ -1,7 +1,14 @@
+"use client";
+
+import { useMemo } from "react";
+import { countNewProductDates } from "@/lib/productFreshness";
+import { useCurrentTime } from "@/lib/useCurrentTime";
+
 interface Subcategory {
   id: string;
   name: string;
   slug: string;
+  productDates?: ReadonlyArray<string | null | undefined>;
   newCount?: number;
 }
 
@@ -10,13 +17,28 @@ interface SubcategoryMenuProps {
 }
 
 export default function SubcategoryMenu({ subcategories }: SubcategoryMenuProps) {
-  if (!subcategories || subcategories.length === 0) return null;
+  const nowMs = useCurrentTime();
+
+  const items = useMemo(
+    () =>
+      subcategories.map((subcategory) => ({
+        ...subcategory,
+        newCount:
+          nowMs > 0
+            ? countNewProductDates(subcategory.productDates ?? [], nowMs)
+            : 0,
+      })),
+    [subcategories, nowMs],
+  );
+
+  if (items.length === 0) return null;
 
   return (
     <nav
       aria-label="زیردسته‌ها"
-      className="sticky top-0 lg:top-[80px] z-40 mb-1 flex w-full items-stretch gap-x-1 overflow-x-auto bg-brand-bg pt-2 lg:pt-3 scrollbar-hide md:flex-wrap md:overflow-visible"    >
-      {subcategories.map((sub) => (
+      className="sticky top-0 lg:top-[80px] z-40 mb-1 flex w-full items-stretch gap-x-1 overflow-x-auto bg-brand-bg pt-2 lg:pt-3 scrollbar-hide md:flex-wrap md:overflow-visible"
+    >
+      {items.map((sub) => (
         <a
           key={sub.id}
           href={`#subcat-${sub.slug}`}

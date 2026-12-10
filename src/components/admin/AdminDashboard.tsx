@@ -134,7 +134,8 @@ export default function AdminDashboard({ initial }: { initial: DashboardData }) 
   const [refreshError, setRefreshError] = useState(false);
   const [today, setToday] = useState("");
   const busyRef = useRef(false);
-  const lastRef = useRef(Date.now());
+  // زمان آخرین دریافت داده؛ مقدار واقعی هنگام mount (در Effect) ثبت می‌شود تا Render خالص بماند.
+  const lastRef = useRef(0);
 
   const hasTickets = permissions.includes("tickets.read");
   const hasReviews = permissions.includes("reviews.moderate");
@@ -168,6 +169,7 @@ export default function AdminDashboard({ initial }: { initial: DashboardData }) 
   }, []);
 
   useEffect(() => {
+    lastRef.current = Date.now();
     setToday(new Date().toLocaleDateString("fa-IR", { weekday: "long", year: "numeric", month: "long", day: "numeric" }));
   }, []);
 

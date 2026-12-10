@@ -22,8 +22,6 @@ import {
 } from "@/lib/seo/site";
 import { ProductGridSkeleton } from "@/components/home/HomeSkeletons";
 
-const NEW_PRODUCT_WINDOW_MS = 15 * 24 * 60 * 60 * 1000;
-
 interface CategoryPageProps {
   params: Promise<{ categorySlug: string; region: string }>;
 }
@@ -71,19 +69,10 @@ async function CategoryProductGroups({
     }
   }
 
-  const now = Date.now();
-
   const groupedProducts = subcategories
     .map((subcat: any) => {
       const products = groupedMap.get(subcat.slug) ?? [];
-      const newCount = products.reduce((count: number, product: any) => {
-        const time = product.date ? new Date(product.date).getTime() : 0;
-        return time > 0 && now - time < NEW_PRODUCT_WINDOW_MS
-          ? count + 1
-          : count;
-      }, 0);
-
-      return { ...subcat, products, newCount };
+      return { ...subcat, products };
     })
     .filter((group: any) => group.products.length > 0);
 
@@ -92,7 +81,14 @@ async function CategoryProductGroups({
   return (
     <>
       {groupedProducts.length > 0 && (
-        <SubcategoryMenu subcategories={groupedProducts} />
+        <SubcategoryMenu
+          subcategories={groupedProducts.map((group: any) => ({
+            id: String(group.id),
+            name: group.name,
+            slug: group.slug,
+            productDates: group.products.map((product: any) => product.date),
+          }))}
+        />
       )}
 
       {standaloneProducts.length > 0 && (

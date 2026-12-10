@@ -23,8 +23,8 @@ interface VariationOption {
   codeAvailable: number;
 }
 
-async function fetchProduct(id: number) {
-  const response = await fetch(`/api/admin/products/${id}`, { cache: "no-store" });
+async function fetchProduct(id: number, signal?: AbortSignal) {
+  const response = await fetch(`/api/admin/products/${id}`, { cache: "no-store", signal });
   const json = await response.json().catch(() => null);
   if (!response.ok || !json?.product) throw new Error(json?.error || "محصول یافت نشد");
   return {
@@ -49,13 +49,18 @@ export default function AdminProductPicker({
   const [variations, setVariations] = useState<VariationOption[]>([]);
   const [loadingProduct, setLoadingProduct] = useState(false);
   const [error, setError] = useState("");
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+
+  // آخرین value/onChange والد؛ در Effect به‌روز می‌شود تا callbackهای async مقدار کهنه نخوانند.
+  const latestRef = useRef({ value, onChange });
+  useEffect(() => {
+    latestRef.current = { value, onChange };
+  }, [value, onChange]);
 
   useEffect(() => {
     const term = query.trim();
     if (term.length < 2) {
       setHits([]);
+      setSearching(false);
       return;
     }
 
@@ -87,38 +92,49 @@ export default function AdminProductPicker({
     };
   }, [query]);
 
+  const productId = value.productId;
+
   useEffect(() => {
-    const id = Number(value.productId);
+    const id = Number(productId);
     if (!Number.isInteger(id) || id <= 0) {
       setProduct(null);
       setVariations([]);
+      setLoadingProduct(false);
       return;
     }
 
-    let active = true;
+    const controller = new AbortController();
+    setProduct(null);
+    setVariations([]);
     setLoadingProduct(true);
     setError("");
 
-    fetchProduct(id)
+    fetchProduct(id, controller.signal)
       .then((result) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         setProduct(result.product);
         setVariations(result.variations);
-        if (!value.variationId && result.variations.length === 1) {
-          onChangeRef.current({ productId: value.productId, variationId: String(result.variations[0].databaseId) });
+
+        // انتخاب خودکار تنها تنوع، فقط اگر هنوز همین محصول انتخاب است و تنوعی انتخاب نشده.
+        const latest = latestRef.current;
+        if (
+          latest.value.productId === productId &&
+          !latest.value.variationId &&
+          result.variations.length === 1
+        ) {
+          latest.onChange({ productId, variationId: String(result.variations[0].databaseId) });
         }
       })
       .catch((caught) => {
-        if (active) setError(caught instanceof Error ? caught.message : "خطا در دریافت محصول");
+        if (controller.signal.aborted) return;
+        setError(caught instanceof Error ? caught.message : "خطا در دریافت محصول");
       })
       .finally(() => {
-        if (active) setLoadingProduct(false);
+        if (!controller.signal.aborted) setLoadingProduct(false);
       });
 
-    return () => {
-      active = false;
-    };
-  }, [value.productId]);
+    return () => controller.abort();
+  }, [productId]);
 
   const clear = () => {
     setQuery("");

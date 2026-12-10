@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ProductNode } from "@/lib/graphql";
 import ProductCardImage from "@/components/ProductCardImage";
+import ProductFreshnessBadge from "@/components/ProductFreshnessBadge";
 
 const formatToPersianDigits = (num: number) => num.toLocaleString("fa-IR");
 
@@ -23,17 +24,12 @@ export default function ProductCard({ product, activeRegion }: ProductCardProps)
   const isActualSale = regularMinPrice != null && currentMinPrice != null && regularMinPrice > currentMinPrice;
 
   const badges: Array<{ text: string; color: string }> = [];
-  const productDate = product.date ? new Date(product.date).getTime() : 0;
-  const now = Date.now();
-  const isNew = productDate > 0 && now - productDate < 15 * 24 * 60 * 60 * 1000;
 
   if (isActualSale) badges.push({ text: "حراج", color: "bg-brand-sabz" });
-  if (isNew) badges.push({ text: "جدید", color: "bg-brand-blue" });
   const hasCommissionDiscount = Boolean(
     product.commissionDiscountBadge ||
     product.variationCards?.some((variation) => variation.commissionDiscountBadge)
   );
-  if (hasCommissionDiscount) badges.push({ text: "تخفیف ویژه فروشگاه", color: "bg-brand-zard" });
 
   const targetRegion = product.activeRegion || activeRegion || "eu";
   const href = `/${targetRegion}/${categorySlug}/${product.slug}`;
@@ -45,13 +41,19 @@ export default function ProductCard({ product, activeRegion }: ProductCardProps)
       data-product-prefetch="true"
       className="group flex flex-col bg-brand-surface duration-200 hover:bg-brand-surface_hover overflow-hidden relative h-full min-h-[300px] md:min-h-[380px]"
     >
-      {badges.length > 0 && (
+      {(badges.length > 0 || hasCommissionDiscount || Boolean(product.date)) && (
         <div className="absolute top-3 right-3 z-10 flex flex-col gap-1 items-end">
           {badges.map((badge, index) => (
             <span key={index} className={`${badge.color} text-brand-bg text-[10px] md:text-[13px] font-bold px-3.5 py-1 uppercase tracking-wider`}>
               {badge.text}
             </span>
           ))}
+          <ProductFreshnessBadge date={product.date} />
+          {hasCommissionDiscount && (
+            <span className="bg-brand-zard text-brand-bg text-[10px] md:text-[13px] font-bold px-3.5 py-1 uppercase tracking-wider">
+              تخفیف ویژه فروشگاه
+            </span>
+          )}
         </div>
       )}
 
