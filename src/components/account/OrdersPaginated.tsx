@@ -336,7 +336,6 @@ export default function OrdersPaginated({
 
     pollAbortRef.current?.abort();
     pollAbortRef.current = null;
-    ownerAbortRef.current?.abort();
     const controller = new AbortController();
     ownerAbortRef.current = controller;
 
