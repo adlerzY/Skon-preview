@@ -198,7 +198,8 @@ function assertAdminBootstrapPermission(bootstrap: AdminBootstrap, permission?: 
 export async function getAdminOrdersWithContext(bootstrap: AdminBootstrap, variables: Record<string, unknown> = {}) {
   assertAdminBootstrapPermission(bootstrap, "orders.read");
   const data = await adminFetch(ADMIN_ORDERS_QUERY, { first: 20, ...variables });
-  return data?.adminOrders ?? { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } };
+  if (data === null) throw new Error("admin_orders_unavailable");
+  return data.adminOrders ?? { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } };
 }
 
 export async function getAdminOrderWithContext(bootstrap: AdminBootstrap, id: number) {

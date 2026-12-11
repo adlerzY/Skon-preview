@@ -49,7 +49,7 @@ export default function AdminOrdersClient({
   const router = useRouter();
   const context = useAdminContext();
   const effectivePermissions = permissions.length ? permissions : context.permissions;
-  const [status, setStatus] = useState("processing");
+  const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
   const [order, setOrder] = useState("desc");
   const params = useMemo(() => ({ status, search: search.trim(), order }), [status, search, order]);
@@ -71,11 +71,16 @@ export default function AdminOrdersClient({
       />
 
       <AdminFilterBar>
-        <AdminSearchInput value={search} onChange={setSearch} placeholder="شناسه سفارش، نام یا ایمیل" />
+        <AdminSearchInput value={search} onChange={setSearch} placeholder="شماره سفارش، نام یا ایمیل" />
         <AdminSelect value={status} onChange={(event) => setStatus(event.target.value)} className="lg:w-[200px] lg:flex-none">
+          <option value="all">همه سفارش‌ها</option>
           <option value="processing">در حال پردازش</option>
+          <option value="pending">در انتظار پرداخت</option>
+          <option value="on-hold">در انتظار اقدام</option>
           <option value="completed">تکمیل‌شده</option>
-          <option value="all">همه پرداخت‌شده‌ها</option>
+          <option value="cancelled">لغوشده</option>
+          <option value="failed">ناموفق</option>
+          <option value="refunded">مستردشده</option>
         </AdminSelect>
         <AdminMoreFilters activeCount={order !== "desc" ? 1 : 0}>
           <AdminFilterField label="مرتب‌سازی">
@@ -131,7 +136,14 @@ export default function AdminOrdersClient({
                       </div>
                     ) : null}
                   </td>
-                  <td className="text-brand-active">{item.customerName || "—"}</td>
+                  <td className="text-brand-active">
+                    <div>{item.customerName || "—"}</div>
+                    {item.customerEmail ? (
+                      <div className="mt-0.5 text-[12px] text-brand-m_khonsa" dir="ltr">
+                        {item.customerEmail}
+                      </div>
+                    ) : null}
+                  </td>
                   <td>
                     <AdminBadge tone={orderStatusTone(item.status)}>{ORDER_STATUS_LABELS[item.status] ?? item.status}</AdminBadge>
                   </td>
@@ -165,9 +177,12 @@ export default function AdminOrdersClient({
                   <AdminBadge tone={orderStatusTone(item.status)}>{ORDER_STATUS_LABELS[item.status] ?? item.status}</AdminBadge>
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-3">
-                  <AdminBadge tone={fulfillmentTone(item.fulfillmentStatus)}>
-                    {FULFILLMENT_LABELS[item.fulfillmentStatus] ?? item.fulfillmentStatus}
-                  </AdminBadge>
+                  <span className="flex items-center gap-2">
+                    <AdminBadge tone={fulfillmentTone(item.fulfillmentStatus)}>
+                      {FULFILLMENT_LABELS[item.fulfillmentStatus] ?? item.fulfillmentStatus}
+                    </AdminBadge>
+                    {item.paymentStatus !== "paid" ? <AdminBadge tone="warning">پرداخت‌نشده</AdminBadge> : null}
+                  </span>
                   <span className="text-[13px] text-brand-active" dir="ltr">
                     {item.total} {item.currency}
                   </span>

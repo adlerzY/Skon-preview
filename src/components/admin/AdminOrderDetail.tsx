@@ -481,7 +481,11 @@ export default function AdminOrderDetail({ order: initialOrder, id }: { order?: 
                       ) : null}
                     </div>
                   ) : null}
-
+                  {!isCode && !isPaid ? (
+                    <div className="border-t border-brand-surface_hover px-4 py-3 text-[12px] text-brand-m_khonsa">
+                      اطلاعات ورود این آیتم ثبت شده و بعد از تأیید پرداخت اینجا نمایش داده می‌شود.
+                    </div>
+                  ) : null}
                   {showKeys ? (
                     <details className="border-t border-brand-surface_hover">
                       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 text-[13px] text-brand-m_khonsa transition-colors hover:text-brand-active marker:content-none [&::-webkit-details-marker]:hidden">

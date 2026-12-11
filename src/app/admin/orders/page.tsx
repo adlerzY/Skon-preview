@@ -13,6 +13,6 @@ export default async function Page({
   if (Number.isInteger(orderId) && orderId > 0) redirect(`/admin/orders/${orderId}`);
 
   const bootstrap = await getAdminBootstrap();
-  const initial = await getAdminOrdersWithContext(bootstrap, { status: "processing", search: "" });
+  const initial = await getAdminOrdersWithContext(bootstrap, { status: "all", search: "" });
   return <AdminOrdersClient initial={initial} permissions={bootstrap.permissions} />;
 }
