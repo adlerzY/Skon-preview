@@ -46,10 +46,6 @@ export default function RegionalPurchase({ available, variations, region, ...pro
           </button>
         ))}
       </div>
-      <p role="status" className="mt-2 text-xs leading-6 text-brand-m_khonsa">
-        {selected ? "ریجن محصول باید با حساب شما سازگار باشد. انتخاب فروشگاه تغییر نمی‌کند."
-          : `این محصول در ریجن ${regionLabel(region)} موجود نیست. ریجن حساب خود را انتخاب کنید.`}
-      </p>
     </fieldset>
   );
 
@@ -57,7 +53,7 @@ export default function RegionalPurchase({ available, variations, region, ...pro
 
   return (
     <PurchasePanel {...props} hasRegionStep key={selection} region={selection} variations={localCards}
-      regionPicker={options.length > 1 ? picker : undefined}
+      regionPicker={picker}
       initialEdition={edition} onEditionChange={setEdition} fallbackPrice={null} fallbackRegularPrice={null} />
   );
 }
