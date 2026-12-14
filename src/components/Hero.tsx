@@ -81,24 +81,24 @@ export default function CategoryHero({ banners, heading }: Props) {
           <div className="absolute inset-0 bg-gradient-to-l from-[#111215] via-[#111215]/80 to-transparent w-full z-20 hidden md:block lg:hidden"></div>
         </div>
 
-        <div key={activeIndex} className="relative h-full flex flex-col items-center justify-end pb-5 px-12 text-center md:items-start md:justify-center md:pb-0 md:px-[5.5rem] md:text-right w-full md:max-w-2xl z-30">
+        <div key={activeIndex} className="relative h-full flex flex-col items-center justify-center gap-3 py-6 px-12 text-center md:items-start md:justify-center md:gap-0 md:py-0 md:px-[5.5rem] md:text-right w-full md:max-w-2xl z-30">
           {heading && (
-            <h1 className="text-2xl md:text-4xl font-black text-white leading-tight mb-3">{heading}</h1>
+            <h1 className="text-2xl md:text-4xl font-black text-white leading-tight md:mb-3">{heading}</h1>
           )}
           {currentBanner.secondimage && (
-            <div className="relative w-60 h-24 md:w-64 md:h-24 mb-2 max-w-full">
+            <div className="relative w-72 h-36 shrink-0 md:w-64 md:h-24 md:mb-2 max-w-full">
               <Image
                 src={currentBanner.secondimage}
                 alt="Banner Logo"
                 fill
-                sizes="(max-width: 767px) 240px, 256px"
+                sizes="(max-width: 767px) 288px, 256px"
                 quality={85}
                 loading="lazy"
                 className="object-contain object-center drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)] md:object-right md:drop-shadow-none"
               />
             </div>
           )}
-          <p className="text-sm text-brand-white mb-4 max-w-lg leading-relaxed line-clamp-2 [text-shadow:0_1px_4px_rgba(0,0,0,0.8)] md:[text-shadow:none]">{currentBanner.subtitle}</p>
+          <p className="text-sm text-brand-white md:mb-4 max-w-lg leading-relaxed line-clamp-2 [text-shadow:0_1px_4px_rgba(0,0,0,0.8)] md:[text-shadow:none]">{currentBanner.subtitle}</p>
           <div className="flex justify-center md:justify-start">
             <Button href={currentBanner.link || "#"} variant="primary">
               مشاهده و خرید
