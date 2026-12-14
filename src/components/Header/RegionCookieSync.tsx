@@ -5,7 +5,7 @@ import { getClientCookie, setClientCookie } from "@/lib/cookies";
 
 export default function RegionCookieSync({ region }: { region: string }) {
   useEffect(() => {
-    if (getClientCookie("store_region") !== region) {
+    if (!getClientCookie("store_region")) {
       setClientCookie("store_region", region);
     }
   }, [region]);

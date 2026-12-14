@@ -1,7 +1,7 @@
 export const REGION_REGISTRY = {
-  eu: { currency: "EUR", symbol: "€", aliases: ["eu", "eu-global", "اروپا", "europe"] },
-  us: { currency: "USD", symbol: "$", aliases: ["us", "امریکا", "آمریکا", "america", "usa"] },
-  ua: { currency: "UAH", symbol: "₴", aliases: ["ua", "اوکراین", "ukraine"] },
+  eu: { label: "اروپا", currency: "EUR", symbol: "€", aliases: ["eu", "eu-global", "اروپا", "europe"] },
+  us: { label: "آمریکا", currency: "USD", symbol: "$", aliases: ["us", "امریکا", "آمریکا", "america", "usa"] },
+  ua: { label: "اوکراین", currency: "UAH", symbol: "₴", aliases: ["ua", "اوکراین", "ukraine"] },
 } as const;
 
 export const REGION_ALIASES: Record<string, readonly string[]> = {
@@ -12,6 +12,11 @@ export const REGION_ALIASES: Record<string, readonly string[]> = {
 
 export const KNOWN_REGIONS = Object.keys(REGION_REGISTRY);
 export const DEFAULT_REGION = "eu";
+
+export function regionLabel(slug: string): string {
+  const key = normalizeRegionToken(slug);
+  return isKnownRegion(key) ? REGION_REGISTRY[key as keyof typeof REGION_REGISTRY].label : slug;
+}
 
 const tokenCache = new Map<string, string>();
 

@@ -48,7 +48,7 @@ const DELIVERY_META: Record<DeliveryType, DeliveryMeta> = {
     iconWrap: "border-brand-zard/30 bg-brand-zard/10 text-brand-zard",
   },
   code: {
-    summary: "تحویل در لحظه",
+    summary: "تحویل در پنل کاربری",
     requirement: "بدون نیاز به اطلاعات ورود اکانت؛ کد پس از پرداخت در پنل کاربری نمایش داده می‌شود",
     formTitle: "دریافت کد اصلی",
     formHint: "برای این روش نیازی به ثبت اطلاعات اضافی نیست.",
@@ -225,9 +225,7 @@ function CodeInfo({ stock }: { stock: { text: string; low: boolean } | null }) {
     <div className="py-2 text-center flex flex-col items-center gap-2">
       <span className="text-3xl">🚀</span>
       <p className="text-xs text-brand-sabz font-bold leading-relaxed">
-        کد اورجینال بلافاصله پس از پرداخت
-        <br />
-        در پنل کاربری نمایش داده می‌شود.
+        کد فعال‌سازی پس از تأیید پرداخت در پنل کاربری نمایش داده می‌شود.
       </p>
       {stock && (
         <span

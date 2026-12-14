@@ -82,10 +82,32 @@ interface PollableOrder extends OrderStatusInput {
   };
 }
 
-export function orderNeedsPolling(order: PollableOrder): boolean {
-  if (resolveOrderDisplay(order).isAwaiting) return true;
+export function waitingForCode(order: PollableOrder): boolean {
   if (!["PROCESSING", "COMPLETED"].includes(String(order.status ?? "").toUpperCase())) return false;
   return (order.lineItems?.nodes ?? []).some(
     (item) => item.metaData?.find((meta) => meta.key === "روش تحویل")?.value === "code" && !item.cdkeyReady
   );
+}
+
+export function orderNeedsPolling(order: PollableOrder): boolean {
+  return resolveOrderDisplay(order).isAwaiting || waitingForCode(order);
+}
+
+type StatusPatch = OrderStatusInput & {
+  databaseId: number;
+  lineItems: { nodes: Array<{ databaseId: number; cdkeyReady: boolean }> };
+};
+
+// Preserve product, delivery metadata and the rest of the paginated list.
+export function mergeOrderStatus<T extends StatusPatch>(order: T, patch: StatusPatch): T {
+  if (order.databaseId !== patch.databaseId || !patch.status) return order;
+  const items = new Map(patch.lineItems.nodes.map(item => [item.databaseId, item]));
+  return {
+    ...order,
+    ...patch,
+    lineItems: {
+      ...order.lineItems,
+      nodes: order.lineItems.nodes.map(item => ({ ...item, ...items.get(item.databaseId) })),
+    },
+  };
 }

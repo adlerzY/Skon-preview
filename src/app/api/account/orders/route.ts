@@ -26,6 +26,26 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "تعداد درخواست بیش از حد مجاز است" }, { status: 429, headers: NO_STORE });
   }
 
+  const id = request.nextUrl.searchParams.get("orderId");
+  if (id !== null) {
+    if (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647) {
+      return NextResponse.json({ error: "شناسه سفارش نامعتبر است" }, { status: 400, headers: NO_STORE });
+    }
+    const data = await fetchGraphQL(
+      `query MyOrderStatus($orderId: Int!) {
+        myOrderStatus(orderId: $orderId) {
+          databaseId status paymentState fulfillmentSummary retryMode payDeadline cancelledAt
+          lineItems { nodes { databaseId cdkeyReady fulfillmentStatus customerMessage } }
+        }
+      }`,
+      { orderId: Number(id) }, [], "no-store", token,
+    );
+    if (!data?.myOrderStatus || Number(data.myOrderStatus.databaseId) !== Number(id)) {
+      return NextResponse.json({ error: "وضعیت سفارش در دسترس نیست" }, { status: 502, headers: NO_STORE });
+    }
+    return NextResponse.json({ order: data.myOrderStatus }, { headers: NO_STORE });
+  }
+
   const after = request.nextUrl.searchParams.get("after") || undefined;
   const statusParam = request.nextUrl.searchParams.get("status") || "ALL";
   const statuses = ALL_STATUSES.includes(statusParam) ? [statusParam] : ALL_STATUSES;

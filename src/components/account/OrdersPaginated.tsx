@@ -5,7 +5,7 @@ import { Loader2, Search } from "lucide-react";
 import OrdersTable from "./OrdersTable";
 import FilterTabs from "@/components/ui/FilterTabs";
 import PaymentResultBanner from "./PaymentResultBanner";
-import { orderNeedsPolling } from "@/lib/orderStatus";
+import { mergeOrderStatus, orderNeedsPolling, waitingForCode } from "@/lib/orderStatus";
 import { resolvePaymentBanner } from "@/lib/paymentBanner";
 
 interface PageInfo {
@@ -24,9 +24,6 @@ interface OrderFilters {
   search: string;
 }
 
-const POLL_MS = 7000;
-const SLOW_POLL_MS = 15000;
-const FAST_POLL_LIMIT = 12;
 const SEARCH_DEBOUNCE_MS = 400;
 
 const STATUS_OPTIONS = [
@@ -106,7 +103,6 @@ export default function OrdersPaginated({
   // Latest user-selected filters, updated outside render for async callbacks.
   const desiredFiltersRef = useRef<OrderFilters>({ status: "ALL", search: "" });
   const lastSearchRef = useRef("");
-  const extendedRef = useRef(false);
   const pollCountRef = useRef(0);
 
   useEffect(() => {
@@ -120,10 +116,11 @@ export default function OrdersPaginated({
     [paymentResult, paymentOrderId, orders],
   );
 
-  const shouldPoll = useMemo(
-    () => Boolean(banner?.polling) || orders.some(orderNeedsPolling),
-    [banner, orders],
-  );
+  const pollIds = useMemo(() => orders
+    .filter(order => orderNeedsPolling(order) || (banner?.polling && order.databaseId === paymentOrderId))
+    .map(order => Number(order.databaseId))
+    .sort((a, b) => Number(b === paymentOrderId) - Number(a === paymentOrderId))
+    .join(","), [orders, paymentOrderId, banner?.polling]);
 
   const applyFirstPage = useCallback((data: OrdersResponse) => {
     setOrders(data.orders);
@@ -158,8 +155,7 @@ export default function OrdersPaginated({
         const committedFilters = { status: nextStatus, search: nextSearch };
         appliedFiltersRef.current = committedFilters;
         setAppliedFilters(committedFilters);
-        extendedRef.current = false;
-        pollCountRef.current = 0;
+          pollCountRef.current = 0;
         applyFirstPage(data);
       } catch {
         if (!controller.signal.aborted && generationRef.current === generation) {
@@ -194,81 +190,69 @@ export default function OrdersPaginated({
     return () => window.clearTimeout(timer);
   }, [status, trimmedSearch, appliedFilters.status, appliedFilters.search, loadFirstPage]);
 
-  // Polling never competes with a list-owning request and cannot overwrite a newer result.
+  // Update just the pending rows, including those loaded via pagination.
   useEffect(() => {
-    if (!shouldPoll) return;
-
-    let timer: number | null = null;
+    if (!pollIds) return;
+    const ids = pollIds.split(",").map(Number);
+    let timer: number | undefined;
     let cancelled = false;
+    let cursor = 0;
+    let busy = false;
 
-    const scheduleNext = () => {
-      if (cancelled) return;
-      const delay = pollCountRef.current < FAST_POLL_LIMIT ? POLL_MS : SLOW_POLL_MS;
-      timer = window.setTimeout(() => void poll(), delay);
+    const schedule = () => {
+      if (cancelled || document.hidden) return;
+      const count = pollCountRef.current;
+      timer = window.setTimeout(poll, count < 4 ? 2000 : count < 12 ? 7000 : 15000);
     };
-
-    const poll = async () => {
-      if (cancelled) return;
-
-      const desiredFilters = desiredFiltersRef.current;
-      const appliedFilters = appliedFiltersRef.current;
-      const hasUnappliedFilters =
-        desiredFilters.status !== appliedFilters.status ||
-        desiredFilters.search !== appliedFilters.search;
-
-      if (
-        ownerAbortRef.current ||
-        hasUnappliedFilters ||
-        extendedRef.current ||
-        document.visibilityState === "hidden"
-      ) {
-        scheduleNext();
-        return;
-      }
-
+    async function poll() {
+      if (cancelled || busy || document.hidden) return;
+      if (ownerAbortRef.current) return schedule();
+      busy = true;
       const generation = generationRef.current;
-      const { status: pollStatus, search: pollSearch } = appliedFiltersRef.current;
-      pollCountRef.current += 1;
-
+      const id = ids[cursor++ % ids.length];
       const controller = new AbortController();
       pollAbortRef.current = controller;
-
+      pollCountRef.current++;
       try {
-        const data = await requestOrders(
-          pollStatus,
-          pollSearch,
-          null,
-          controller.signal,
-        );
-
-        if (
-          !cancelled &&
-          !controller.signal.aborted &&
-          !ownerAbortRef.current &&
-          !extendedRef.current &&
-          generationRef.current === generation
-        ) {
-          applyFirstPage(data);
+        const response = await fetch(`/api/account/orders?orderId=${id}`, {
+          cache: "no-store", signal: controller.signal,
+        });
+        if (response.status === 401) {
+          cancelled = true;
+          return;
         }
+        if (!response.ok) return;
+        const { order } = await response.json();
+        if (cancelled || controller.signal.aborted || generationRef.current !== generation ||
+            order?.databaseId !== id || !Array.isArray(order.lineItems?.nodes)) return;
+        const filter = appliedFiltersRef.current.status;
+        setOrders(previous => previous.flatMap(row => {
+          if (row.databaseId !== id) return [row];
+          if (filter !== "ALL" && order.status !== filter) return [];
+          return [mergeOrderStatus(row, order)];
+        }));
       } catch {
-        // A failed or superseded background poll must not replace visible data.
+        // Keep the last known state during transient failures.
       } finally {
-        if (pollAbortRef.current === controller) {
-          pollAbortRef.current = null;
-        }
-        scheduleNext();
+        if (pollAbortRef.current === controller) pollAbortRef.current = null;
+        busy = false;
+        schedule();
       }
+    }
+    const onVisibility = () => {
+      window.clearTimeout(timer);
+      if (!document.hidden) void poll();
     };
-
-    scheduleNext();
-
+    document.addEventListener("visibilitychange", onVisibility);
+    schedule();
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearTimeout(timer);
       pollAbortRef.current?.abort();
       pollAbortRef.current = null;
-      if (timer !== null) window.clearTimeout(timer);
     };
-  }, [shouldPoll, applyFirstPage]);
+  }, [pollIds]);
 
   // Called after order actions; it supersedes stale list/poll requests and refreshes the
   // current selection. If a filter request is already in flight, refresh its latest target.
@@ -302,7 +286,6 @@ export default function OrdersPaginated({
 
       appliedFiltersRef.current = filters;
       setAppliedFilters(filters);
-      extendedRef.current = false;
       pollCountRef.current = 0;
       applyFirstPage(data);
     } catch {
@@ -354,7 +337,6 @@ export default function OrdersPaginated({
 
       setOrders((previous) => [...previous, ...data.orders]);
       setPageInfo(data.pageInfo);
-      extendedRef.current = true;
     } catch {
       if (!controller.signal.aborted && generationRef.current === generation) {
         setError("دریافت سفارش‌های بیشتر انجام نشد؛ دوباره تلاش کنید");
@@ -373,7 +355,7 @@ export default function OrdersPaginated({
 
   return (
     <div className="flex flex-col gap-3">
-      {banner && <PaymentResultBanner result={banner.result} orderId={paymentOrderId} />}
+      {banner && <PaymentResultBanner result={banner.result} orderId={paymentOrderId} waiting={orders.some(order => order.databaseId === paymentOrderId && waitingForCode(order))} />}
 
       <div className="relative">
         <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-surface_m" />
@@ -404,7 +386,7 @@ export default function OrdersPaginated({
         </div>
       ) : (
         <div className={isLoading ? "opacity-60 transition-opacity" : "transition-opacity"}>
-          <OrdersTable orders={orders} downloadableItems={downloads} onOrderChanged={reload} />
+          <OrdersTable highlightedOrderId={paymentOrderId} orders={orders} downloadableItems={downloads} onOrderChanged={reload} />
         </div>
       )}
 

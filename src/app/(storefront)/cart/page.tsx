@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useCart, itemNeedsCredentials } from "@/context/CartContext";
 import Button from "@/components/ui/Button";
+import { regionLabel } from "@/lib/regions";
 import { getClientCookie } from "@/lib/cookies";
 import { LOGGED_IN_COOKIE } from "@/lib/auth/constants";
 import { consumeLoginHandoff, stashCredentialsForLogin } from "@/lib/secureCartStorage";
@@ -17,17 +18,10 @@ import OrdersTable from "@/components/account/OrdersTable";
 import { useToast } from "@/context/ToastContext";
 import PaymentGatewayBadge from "@/components/cart/PaymentGatewayBadge";
 
-interface RevalidatedItem {
-  index: number;
-  unitPrice?: number | null;
-  regularPrice?: number | null;
-  availableQuantity?: number | null;
-  status?: string;
-  message?: string;
-}
+import { payableItems, reviewCart } from "@/lib/cartReview";
 
 export default function CartPage() {
-  const { cart, removeFromCart, updateQuantity, clearCart, updateItemSnapshot, updateCredentials, totalQuantity } = useCart();
+  const { cart, removeFromCart, updateQuantity, removePurchased, updateItemSnapshot, updateCredentials, totalQuantity } = useCart();
   const { showToast } = useToast();
   const searchParams = useSearchParams();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -108,16 +102,17 @@ export default function CartPage() {
     showToast("ورود با موفقیت انجام شد؛ می‌توانید پرداخت را ادامه دهید.", "success");
   }, [resumeCheckout, isLoggedIn, showToast]);
 
-  const itemsNeedingCredentials = useMemo(() => cart.filter(itemNeedsCredentials), [cart]);
+  const active = useMemo(() => payableItems(cart), [cart]);
+  const itemsNeedingCredentials = useMemo(() => active.filter(itemNeedsCredentials), [active]);
 
   const { totalOriginalPrice, totalPrice, totalDiscount } = useMemo(() => {
-    const original = cart.reduce((sum, item) => {
+    const original = active.reduce((sum, item) => {
       const regular = Number(item.regularPrice) || Number(item.price) || 0;
       return sum + regular * item.quantity;
     }, 0);
-    const current = cart.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
+    const current = active.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
     return { totalOriginalPrice: original, totalPrice: current, totalDiscount: Math.max(0, original - current) };
-  }, [cart]);
+  }, [active]);
 
   const goToLogin = () => {
     stashCredentialsForLogin(cart);
@@ -128,7 +123,7 @@ export default function CartPage() {
     switch (method) {
       case "direct": return { label: "مستقیم (فست متد)", color: "text-brand-blue bg-brand-blue/10 border-brand-blue/20" };
       case "gift": return { label: "گیفت ۳ روزه", color: "text-brand-zard bg-brand-zard/10 border-brand-zard/20" };
-      case "code": return { label: "کد اورجینال (آنی)", color: "text-brand-sabz bg-brand-sabz/10 border-brand-sabz/20" };
+      case "code": return { label: "کد فعال‌سازی", color: "text-brand-sabz bg-brand-sabz/10 border-brand-sabz/20" };
       default: return { label: method, color: "text-brand-m_khonsa bg-brand-surface" };
     }
   };
@@ -138,7 +133,7 @@ export default function CartPage() {
     showToast("از سبد خرید حذف شد");
   };
 
-  const checkoutPayload = () => cart.map((item) => ({
+  const checkoutPayload = (rows: typeof cart) => rows.map((item) => ({
     productId: item.productId,
     variationId: item.variationId,
     quantity: item.quantity,
@@ -149,53 +144,11 @@ export default function CartPage() {
     customFields: item.customFields,
   }));
 
-  const applyRevalidation = (items: RevalidatedItem[], { silent = false }: { silent?: boolean } = {}) => {
-    let priceChanged = false;
-    let stockProblem = false;
-    let unavailable = false;
-    let firstNewPrice: number | null = null;
-
-    for (const result of items) {
-      const index = Number(result.index);
-      const current = cart[index];
-      if (!current) continue;
-      if (typeof result.unitPrice === "number" && Math.abs(result.unitPrice - current.price) > 0.5) {
-        priceChanged = true;
-        firstNewPrice = result.unitPrice;
-      }
-      if (result.status === "out_of_stock") stockProblem = true;
-      if (result.status === "unavailable") unavailable = true;
-      updateItemSnapshot(current.id, {
-        price: typeof result.unitPrice === "number" ? result.unitPrice : undefined,
-        regularPrice: typeof result.regularPrice === "number" ? result.regularPrice : undefined,
-        maxQuantity: result.availableQuantity == null ? null : Number(result.availableQuantity),
-      });
-    }
-
-    if (priceChanged) {
-      showToast(
-        firstNewPrice != null
-          ? `قیمت یک یا چند آیتم به‌روزرسانی شد؛ مبلغ جدید ${firstNewPrice.toLocaleString("fa-IR")} تومان است.`
-          : "قیمت یک یا چند آیتم به‌روزرسانی شد؛ مبلغ جدید را بررسی کنید.",
-        "warning"
-      );
-      return false;
-    }
-    if (stockProblem) {
-      showToast("موجودی یک یا چند آیتم کافی نیست. مقدار سبد را بررسی کنید.", "error");
-      return false;
-    }
-    if (unavailable) {
-      showToast("یک یا چند آیتم دیگر برای خرید در دسترس نیست.", "error");
-      return false;
-    }
-    if (!silent) showToast("قیمت و موجودی سبد خرید به‌روز است.", "success");
-    return true;
-  };
-
   const revalidateCart = async ({ silent = false }: { silent?: boolean } = {}) => {
-    if (itemsNeedingCredentials.length > 0) {
-      showToast("لطفاً اطلاعات ناقص آیتم‌های مشخص‌شده را قبل از پرداخت تکمیل کنید", "error");
+    const rows = silent ? active : cart;
+    if (!rows.length) return false;
+    if (rows.some(itemNeedsCredentials)) {
+      showToast("لطفاً اطلاعات ناقص آیتم‌های مشخص‌شده را کامل کنید", "error");
       return false;
     }
     setIsRevalidating(true);
@@ -205,7 +158,7 @@ export default function CartPage() {
         credentials: "same-origin",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: checkoutPayload() }),
+        body: JSON.stringify({ items: checkoutPayload(rows) }),
       });
       const data = await response.json().catch(() => null);
 
@@ -215,14 +168,23 @@ export default function CartPage() {
         return false;
       }
 
-      if (!response.ok) {
-        const handled =
-          Array.isArray(data?.items) && data.items.length > 0 && !applyRevalidation(data.items, { silent: true });
-        if (!handled) showToast(data?.error || "بررسی سبد خرید انجام نشد", "error");
+      const updates = reviewCart(rows, data?.items);
+      if (!updates || (!response.ok && response.status !== 409)) {
+        showToast(data?.error || "بررسی سبد خرید انجام نشد", "error");
         return false;
       }
-
-      return applyRevalidation(Array.isArray(data?.items) ? data.items : [], { silent });
+      let needsReview = false;
+      let reduced = false;
+      for (const row of rows) {
+        const change = updates.get(row.id)!;
+        if (change.review) needsReview = true;
+        if (change.price != null && change.price < row.price) reduced = true;
+        updateItemSnapshot(row.id, change);
+      }
+      if (needsReview) showToast("اقلام نیازمند بررسی از مبلغ قابل پرداخت کنار گذاشته شدند.", "warning");
+      else if (reduced) showToast("قیمت سبد کاهش یافت. مبلغ جدید را بررسی کنید.", "success");
+      else if (!silent) showToast("قیمت و موجودی سبد خرید به‌روز است.", "success");
+      return response.ok && !needsReview && !reduced;
     } catch {
       showToast("خطا در ارتباط با سرور هنگام بررسی سبد خرید", "error");
       return false;
@@ -247,7 +209,8 @@ export default function CartPage() {
       const isValid = await revalidateCart({ silent: true });
       if (!isValid) return;
 
-      const checkoutItems = cart.map((item) => ({
+      const checkoutItems = active.map((item) => ({
+        price: item.price,
         productId: item.productId,
         variationId: item.variationId,
         quantity: item.quantity,
@@ -285,6 +248,7 @@ export default function CartPage() {
         return;
       }
       if (!res.ok) {
+        if (data?.code === "PRICE_CHANGED") await revalidateCart({ silent: true });
         showToast(data?.error || "خطا در ثبت سفارش", "error");
         return;
       }
@@ -295,7 +259,7 @@ export default function CartPage() {
 
       sessionStorage.removeItem("btl_checkout_idempotency");
       setIsRedirecting(true);
-      clearCart();
+      removePurchased(active.map(item => item.id));
       window.location.href = data.redirectUrl;
     } catch {
       showToast("خطا در ارتباط با سرور", "error");
@@ -347,14 +311,14 @@ export default function CartPage() {
         </div>
         <div className="flex items-center justify-between gap-3 text-[11px] text-brand-m_khonsa">
           <span>قبل از پرداخت، قیمت و موجودی در سرور دوباره بررسی می‌شود.</span>
-          <button type="button" onClick={() => void revalidateCart()} disabled={isRevalidating || !isLoggedIn} className="inline-flex items-center gap-1 font-bold text-brand-blue hover:text-white disabled:opacity-40">
+          <button type="button" onClick={() => void revalidateCart()} disabled={isCheckingOut || isRevalidating || !isLoggedIn} className="inline-flex items-center gap-1 font-bold text-brand-blue hover:text-white disabled:opacity-40">
             <RefreshCw size={13} className={isRevalidating ? "animate-spin" : ""} /> بررسی مجدد
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 xl:gap-6 items-start">
-        <div className="lg:col-span-2 flex flex-col gap-3">
+        <div inert={isRevalidating || isCheckingOut} className="lg:col-span-2 flex flex-col gap-3">
           {cart.map((item) => {
             const delivery = getDeliveryLabel(item.deliveryMethod);
             const needsCreds = itemNeedsCredentials(item);
@@ -376,9 +340,28 @@ export default function CartPage() {
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] md:text-xs">
                       <span className={`px-2.5 py-1 border font-bold ${delivery.color}`}>{delivery.label}</span>
-                      {item.region && <span className="text-brand-blue bg-brand-blue/5 px-2.5 py-1 border border-brand-blue/20 font-bold flex items-center gap-1"><Globe size={12} /> {item.region}</span>}
+                      {item.region && <span className="text-brand-blue bg-brand-blue/5 px-2.5 py-1 border border-brand-blue/20 font-bold flex items-center gap-1"><Globe size={12} /> {regionLabel(item.region)}</span>}
                       {item.variationName && <span className="text-brand-active bg-brand-bg px-2.5 py-1 border border-brand-surface_hover font-bold flex items-center gap-1"><Sliders size={12} /> {item.variationName}</span>}
                     </div>
+                    {item.review && (
+                      <div role="status" className="mt-3 space-y-2 border-r-2 border-brand-zard bg-brand-bg p-3 text-xs leading-6 text-brand-surface_m">
+                        <p>این کالا در مبلغ قابل پرداخت محاسبه نشده است.</p>
+                        {item.review.kind === "price" ? (
+                          <>
+                            <p>قیمت هر عدد از {item.price.toLocaleString("fa-IR")} به {item.review.price.toLocaleString("fa-IR")} تومان تغییر کرد.</p>
+                            <button type="button" className="bg-brand-blue px-3 py-2 font-bold text-white" onClick={() => {
+                              const review = item.review;
+                              if (review?.kind === "price") updateItemSnapshot(item.id, {
+                                price: review.price, regularPrice: review.regularPrice, review: null,
+                              });
+                            }}>پذیرش قیمت جدید</button>
+                          </>
+                        ) : (
+                          <p>{item.review.kind === "stock" ? "موجودی کافی نیست. تعداد را تغییر دهید و بررسی مجدد را بزنید." : "این گزینه فعلاً در دسترس نیست. بعداً بررسی مجدد را بزنید."}</p>
+                        )}
+                        {item.productPath && /^\/[a-z]{2}\//.test(item.productPath) && <Link className="mx-3 underline" href={item.productPath}>مشاهده محصول</Link>}
+                      </div>
+                    )}
                     {item.customFields?.email && <div className="mt-1.5 text-[10px] text-brand-m_khonsa dir-ltr font-mono">📧 {item.customFields.email}</div>}
                     {item.customFields?.battleTag && <div className="mt-1.5 text-[10px] text-brand-m_khonsa dir-ltr font-mono">🎮 {item.customFields.battleTag}</div>}
                     {needsCreds && <div className="mt-3"><MissingCredentialsForm item={item} /></div>}
@@ -387,7 +370,7 @@ export default function CartPage() {
 
                 <div className="flex sm:flex-col justify-between sm:items-end gap-3 sm:min-w-[155px] border-t sm:border-t-0 sm:border-r border-brand-surface_hover pt-3 sm:pt-0 sm:pr-4">
                   <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => updateQuantity(item.id, item.quantity - 1)} className="w-7 h-7 flex items-center justify-center bg-brand-bg border border-brand-surface_hover text-brand-m_khonsa hover:text-white hover:border-brand-surface_m transition-colors" aria-label="کاهش تعداد"><Minus size={13} /></button>
+                    <button type="button" disabled={item.maxQuantity === 0} onClick={() => updateQuantity(item.id, item.quantity - 1)} className="w-7 h-7 flex items-center justify-center bg-brand-bg border border-brand-surface_hover text-brand-m_khonsa hover:text-white hover:border-brand-surface_m transition-colors" aria-label="کاهش تعداد"><Minus size={13} /></button>
                     <span className="w-6 text-center text-sm font-bold">{item.quantity.toLocaleString("fa-IR")}</span>
                     <button type="button" onClick={() => updateQuantity(item.id, item.quantity + 1)} disabled={typeof item.maxQuantity === "number" && item.quantity >= item.maxQuantity} className="w-7 h-7 flex items-center justify-center bg-brand-bg border border-brand-surface_hover text-brand-m_khonsa hover:text-white hover:border-brand-surface_m transition-colors disabled:opacity-40" aria-label="افزایش تعداد"><Plus size={13} /></button>
                   </div>
@@ -413,12 +396,17 @@ export default function CartPage() {
           )}
           <div className="border-t border-brand-surface_hover" />
           <div className="flex justify-between items-center"><span className="font-bold text-sm">مبلغ قابل پرداخت:</span><div className="flex items-baseline gap-1"><span className="text-2xl font-black text-brand-sabz">{totalPrice.toLocaleString("fa-IR")}</span><span className="text-xs text-brand-surface_m">تومان</span></div></div>
+          {active.length < cart.length && (
+            <p className="text-xs leading-6 text-brand-surface_m">
+              {active.length ? "فقط اقلام تأییدشده پرداخت می‌شوند. بقیه در سبد می‌مانند." : "برای ادامه، اقلام نیازمند بررسی را تعیین تکلیف کنید."}
+            </p>
+          )}
           <PaymentGatewayBadge />
 
           {!isLoggedIn && <p className="text-[11px] text-brand-zard bg-brand-zard/10 border border-brand-zard/20 p-2.5">برای پرداخت و ایجاد سفارش باید وارد حساب کاربری شوید. سبد خرید مهمان شما حفظ می‌شود.</p>}
           {itemsNeedingCredentials.length > 0 && <p className="text-[11px] text-brand-zard bg-brand-zard/10 border border-brand-zard/20 p-2.5">{itemsNeedingCredentials.length.toLocaleString("fa-IR")} آیتم نیازمند تکمیل اطلاعات است.</p>}
 
-          <Button variant="primary" onClick={handleCheckout} disabled={isCheckingOut || isRevalidating} className="w-full py-4 mt-1 disabled:opacity-60">
+          <Button variant="primary" onClick={handleCheckout} disabled={isCheckingOut || isRevalidating || !active.length} className="w-full py-4 mt-1 disabled:opacity-60">
             {isRevalidating || isCheckingOut ? <span className="flex items-center justify-center gap-2"><Loader2 size={16} className="animate-spin" /> {isRevalidating ? "در حال بررسی سبد..." : "در حال ساخت سفارش..."}</span> : isLoggedIn ? "بررسی و ادامه پرداخت" : "ورود و ادامه پرداخت"}
           </Button>
           <div className="text-[10px] leading-5 text-brand-m_khonsa">با ادامه پرداخت، قیمت و موجودی سمت سرور دوباره بررسی می‌شود و مبلغ نهایی از اطلاعات امن فروشگاه محاسبه خواهد شد.</div>

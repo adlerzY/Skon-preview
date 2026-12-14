@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { getClientCookie, removeClientCookie } from "@/lib/cookies";
 import { saveCredentials, getCredentials, removeCredentials } from "@/lib/secureCartStorage";
 import { useToast } from "@/context/ToastContext";
+import { payableItems, type Review, type Snapshot } from "@/lib/cartReview";
 import { MAX_CART_QUANTITY } from "@/lib/cartLimits";
 
 const CART_COOKIE = "a2b_cart";
@@ -15,6 +16,8 @@ const MAX_CART_ITEMS = 10;
 const CAP_MESSAGE = `کاربر گرامی، سقف خرید ${MAX_CART_QUANTITY.toLocaleString("fa-IR")} عدد می‌باشد`;
 
 export interface CartItem {
+  review?: Review;
+  productPath?: string;
   id: string;
   productId: number;
   variationId?: number;
@@ -48,7 +51,7 @@ function itemsMatch(a: NewCartItem, b: CartItem): boolean {
   const ac = a.customFields || {};
   const bc = b.customFields || {};
   return (
-    a.productId === b.productId &&
+    !b.review && a.productId === b.productId &&
     (a.variationId || 0) === (b.variationId || 0) &&
     a.deliveryMethod === b.deliveryMethod &&
     (a.region || "") === (b.region || "") &&
@@ -145,7 +148,8 @@ interface CartContextType {
   removeFromCart: (id: string) => void;
   updateQuantity: (id: string, quantity: number) => void;
   updateCredentials: (id: string, credentials: NonNullable<CartItem["customFields"]>) => void;
-  updateItemSnapshot: (id: string, snapshot: { price?: number; regularPrice?: number; maxQuantity?: number | null }) => void;
+  updateItemSnapshot: (id: string, snapshot: Snapshot) => void;
+  removePurchased: (ids: string[]) => void;
   clearCart: () => void;
   clearSensitiveCredentials: () => void;
   totalPrice: number;
@@ -288,12 +292,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const updateItemSnapshot = useCallback(
-    (id: string, snapshot: { price?: number; regularPrice?: number; maxQuantity?: number | null }) => {
+    (id: string, snapshot: Snapshot) => {
       commit((previous) =>
         previous.map((item) => {
           if (item.id !== id) return item;
           return {
             ...item,
+            ...(snapshot.review !== undefined ? { review: snapshot.review ?? undefined } : {}),
             ...(typeof snapshot.price === "number" ? { price: snapshot.price } : {}),
             ...(typeof snapshot.regularPrice === "number" ? { regularPrice: snapshot.regularPrice } : {}),
             ...(snapshot.maxQuantity === null
@@ -313,6 +318,14 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     commit((previous) => previous.map((item) => ({ ...item, customFields: undefined })));
   }, [commit]);
 
+  const removePurchased = useCallback((ids: string[]) => {
+    const purchased = new Set(ids);
+    purchased.forEach(id => removeCredentials(id));
+    commit(previous => previous.filter(item => !purchased.has(item.id)));
+    // Redirects can unmount the provider before the debounced persistence runs.
+    persistCart(cartRef.current);
+  }, [commit]);
+
   const clearCart = useCallback(() => {
     clearSensitiveCredentials();
     commit(() => []);
@@ -322,11 +335,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     removeClientCookie(CART_COOKIE);
   }, [clearSensitiveCredentials, commit]);
 
-  const totalPrice = useMemo(() => cart.reduce((sum, item) => sum + item.price * item.quantity, 0), [cart]);
+  const totalPrice = useMemo(() => payableItems(cart).reduce((sum, item) => sum + item.price * item.quantity, 0), [cart]);
   const totalQuantity = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
 
   const value = useMemo<CartContextType>(
     () => ({
+      removePurchased,
       cart,
       isReady: isMounted,
       addToCart,
@@ -341,6 +355,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isCartFull: totalQuantity >= MAX_CART_QUANTITY,
     }),
     [
+      removePurchased,
       cart,
       isMounted,
       addToCart,

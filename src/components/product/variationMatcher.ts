@@ -1,5 +1,5 @@
 import type { VariationCard } from "@/lib/graphql";
-import { regionsMatch } from "@/lib/regions";
+import { isKnownRegion, normalizeRegionToken, regionsMatch } from "@/lib/regions";
 
 export interface GroupedAttribute {
   name: string;
@@ -55,6 +55,15 @@ export function hasStock(variation: VariationCard): boolean {
     (variation.parsedGiftPrice != null && variation.parsedGiftPrice !== "disabled") ||
     isCodeViable(variation)
   );
+}
+
+export function variationRegion(card: VariationCard): string {
+  const attr = card.attributes?.find(a => isRegionAttr(a.name));
+  return normalizeRegionToken(card.regionSlug || attr?.slug || attr?.value);
+}
+
+export function productRegions(cards: VariationCard[]): string[] {
+  return [...new Set(cards.filter(hasStock).map(variationRegion).filter(isKnownRegion))];
 }
 
 export function buildGroupedAttributes(variations: VariationCard[]): GroupedAttribute[] {
@@ -143,7 +152,10 @@ export function findFirstValidAttributes(
   for (let i = 0; i < groupedAttributes.length; i += 1) {
     const group = groupedAttributes[i];
 
-    if (i === 0 && targetEdition && group.values.some((value) => value.value === targetEdition)) {
+    if (i === 0 && targetEdition && variations.some(variation =>
+      matchesRegion(variation, regionInfo) && hasStock(variation) &&
+      variation.attributes?.some(attr => attr.name === group.name && attr.value === targetEdition)
+    )) {
       result[group.name] = targetEdition;
       continue;
     }

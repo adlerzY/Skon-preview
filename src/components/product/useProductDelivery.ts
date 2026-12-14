@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { usePathname } from "next/navigation";
 import { useCart } from "@/context/CartContext";
 import { useToast } from "@/context/ToastContext";
 import type { VariationCard } from "@/lib/graphql";
@@ -83,6 +84,7 @@ interface UseProductDeliveryArgs {
   selectedVariation: VariationCard | null;
   productId: number;
   productName: string;
+  region: string;
   selectedAttrs: Record<string, string>;
   groupedAttributes: { name: string; values: unknown[] }[];
   regionInfo: { name: string; value: string } | null;
@@ -94,10 +96,13 @@ export function useProductDelivery({
   productId,
   productName,
   selectedAttrs,
+  region,
   groupedAttributes,
   regionInfo,
   fallbackImage,
 }: UseProductDeliveryArgs) {
+  const pathname = usePathname();
+  const productPath = pathname.replace(/^\/[a-z]{2}\//, () => `/${region}/`);
   const { addToCart, isCartFull } = useCart();
   const { showToast } = useToast();
 
@@ -108,8 +113,10 @@ export function useProductDelivery({
   const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
 
+  const codeOnly = Boolean(selectedVariation && isDeliveryAvailable(selectedVariation, "code") &&
+    !isDeliveryAvailable(selectedVariation, "gift") && !isDeliveryAvailable(selectedVariation, "direct"));
   const deliveryType: DeliveryType | null =
-    selectedVariation && chosenDelivery && isDeliveryAvailable(selectedVariation, chosenDelivery)
+    codeOnly ? "code" : selectedVariation && chosenDelivery && isDeliveryAvailable(selectedVariation, chosenDelivery)
       ? chosenDelivery
       : null;
 
@@ -165,7 +172,7 @@ export function useProductDelivery({
 
     setIsAddingToCart(true);
 
-    const regionValue = regionInfo ? selectedAttrs[regionInfo.name] : undefined;
+    const regionValue = regionInfo ? selectedAttrs[regionInfo.name] : selectedVariation.regionSlug || undefined;
     const traitValues = groupedAttributes
       .map((g) => selectedAttrs[g.name])
       .filter(Boolean);
@@ -182,6 +189,7 @@ export function useProductDelivery({
       productId,
       variationId: variationIdValue,
       name: productName,
+      productPath,
       imageUrl: selectedVariation.imageUrl?.trim() || fallbackImage || undefined,
       price: currentPrice,
       regularPrice: regularPrice ?? undefined,
@@ -218,6 +226,8 @@ export function useProductDelivery({
     productId,
     productName,
     currentPrice,
+    productPath,
+    fallbackImage,
     regularPrice,
     battleTag,
     email,
@@ -226,6 +236,7 @@ export function useProductDelivery({
   ]);
 
   return {
+    codeOnly,
     deliveryType,
     setDeliveryType,
     email,

@@ -1,4 +1,5 @@
 import { ChevronDown, Download, MessageSquare } from "lucide-react";
+import { regionLabel } from "@/lib/regions";
 import Badge from "@/components/ui/Badge";
 import SecretReveal from "./SecretReveal";
 import FulfillmentStepper from "./FulfillmentStepper";
@@ -63,8 +64,10 @@ function buildReorderLines(items: LineItem[]): ReorderLine[] {
 export default function OrdersTable({
   orders,
   downloadableItems = [],
+  highlightedOrderId,
   onOrderChanged,
 }: {
+  highlightedOrderId?: number;
   orders: OrderNode[];
   downloadableItems?: DownloadableItem[];
   onOrderChanged?: () => void;
@@ -89,7 +92,7 @@ export default function OrdersTable({
         const actionable = mode === "pay" || mode === "reopen";
 
         return (
-          <details key={order.id} open={actionable} className="bg-brand-surface border border-brand-surface_hover group">
+          <details key={order.id} open={actionable || order.databaseId === highlightedOrderId} className="bg-brand-surface border border-brand-surface_hover group">
             <summary className="list-none cursor-pointer w-full flex flex-wrap items-center justify-between gap-3 p-4 md:p-5">
               <div className="flex items-center gap-3">
                 <ChevronDown size={16} className="text-brand-m_khonsa transition-transform group-open:rotate-180" />
@@ -137,7 +140,7 @@ export default function OrdersTable({
                         <td className="p-3 align-top text-white font-medium">{item.product?.node?.name}</td>
                         <td className="p-3 align-top">
                           <div className="flex flex-wrap gap-1.5">
-                            {region && <Badge tone="blue">ریجن: {region}</Badge>}
+                            {region && <Badge tone="blue">ریجن: {regionLabel(region)}</Badge>}
                             {variationName && <Badge tone="neutral">{variationName}</Badge>}
                           </div>
                         </td>
@@ -147,10 +150,6 @@ export default function OrdersTable({
                         <td className="p-3 align-top">
                           {!display.isPaid ? (
                             <span className={`text-xs font-bold ${TEXT_TONE[display.itemTone]}`}>{display.itemText}</span>
-                          ) : download ? (
-                            <a href={download.url} className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-blue hover:text-white border border-brand-blue/30 hover:bg-brand-blue px-3 py-2 transition-colors">
-                              <Download size={14} /> دانلود فایل
-                            </a>
                           ) : deliveryMethod === "code" ? (
                             item.cdkeyReady ? (
                               <SecretReveal orderId={order.databaseId} itemId={item.databaseId} />
@@ -170,8 +169,13 @@ export default function OrdersTable({
                                 </div>
                               ) : null}
                             </div>
-                          ) : (
+                          ) : download ? null : (
                             <span className="text-xs text-brand-m_khonsa">—</span>
+                          )}
+                          {download && (
+                            <a href={download.url} className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-blue hover:text-white border border-brand-blue/30 hover:bg-brand-blue px-3 py-2 transition-colors">
+                              <Download size={14} /> دانلود فایل
+                            </a>
                           )}
                         </td>
                       </tr>

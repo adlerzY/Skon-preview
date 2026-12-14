@@ -191,36 +191,33 @@ async function loadHero(slug: string): Promise<ProductHeroData | null> {
   return run();
 }
 
+// GraphQL returns every region in the same response. Share that cache entry,
+// then derive only the requested region's display prices outside the cache.
 async function loadPricing(slug: string, region: string): Promise<ProductPricing | null> {
-  const run = unstable_cache(
-    async (): Promise<ProductPricing | null> => {
+  const loadCards = unstable_cache(
+    async (): Promise<ProductNode | null> => {
       const data = await fetchGraphQL(PRODUCT_PRICING_QUERY, { id: slug }, [], "no-store");
-
-      if (data === null) {
-        throw new Error(`دریافت قیمت محصول «${slug}» با خطا مواجه شد`);
-      }
-
-      if (!data.product) return null;
-
-      const formatted = formatProducts([data.product], false, region)[0];
-      if (!formatted) return null;
-
-      return {
-        price: formatted.price,
-        regularPrice: formatted.regularPrice,
-        salePrice: formatted.salePrice,
-        parsedPrice: formatted.parsedPrice ?? null,
-        parsedRegularPrice: formatted.parsedRegularPrice ?? null,
-        variationCards: formatted.variationCards ?? [],
-        isVariation: Boolean(formatted.isVariation),
-        isAvailableInRegion: formatted.isAvailableInRegion !== false,
-      };
+      if (data === null) throw new Error(`دریافت قیمت محصول «${slug}» با خطا مواجه شد`);
+      return data.product ?? null;
     },
-    ["product-detail-pricing", slug, region],
+    ["product-detail-pricing-all-regions-v1", slug],
     { tags: pricingTags(slug), revalidate: PRICING_TTL_SECONDS }
   );
 
-  return run();
+  const product = await loadCards();
+  if (!product) return null;
+  const formatted = formatProducts([product], false, region)[0];
+  if (!formatted) return null;
+  return {
+    price: formatted.price,
+    regularPrice: formatted.regularPrice,
+    salePrice: formatted.salePrice,
+    parsedPrice: formatted.parsedPrice ?? null,
+    parsedRegularPrice: formatted.parsedRegularPrice ?? null,
+    variationCards: formatted.variationCards ?? [],
+    isVariation: Boolean(formatted.isVariation),
+    isAvailableInRegion: formatted.isAvailableInRegion !== false,
+  };
 }
 
 async function loadBody(slug: string): Promise<ProductBodyData | null> {

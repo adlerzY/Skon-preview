@@ -1,7 +1,6 @@
 import type { ProductHeroData, ProductPricing, VariationCard } from "@/lib/graphql";
-import PurchasePanel from "./PurchasePanel";
+import RegionalPurchase from "./RegionalPurchase";
 import PurchaseUnavailable from "./PurchaseUnavailable";
-import RegionUnavailable from "./RegionUnavailable";
 
 function toClientVariations(cards: VariationCard[]): VariationCard[] {
   return cards.map(
@@ -38,10 +37,11 @@ export default async function PurchaseSection({
   const pricing = await pricingPromise;
 
   if (!pricing) return <PurchaseUnavailable />;
-  if (pricing.isVariation && !pricing.isAvailableInRegion) return <RegionUnavailable region={region} />;
+
 
   return (
-    <PurchasePanel
+    <RegionalPurchase
+      available={pricing.isAvailableInRegion}
       key={`${product.databaseId}:${region}:${edition ?? ""}`}
       productId={product.databaseId}
       productName={product.name}

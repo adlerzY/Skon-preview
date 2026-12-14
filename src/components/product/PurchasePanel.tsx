@@ -54,6 +54,7 @@ interface PurchasePanelProps {
   productSlug: string;
   region: string;
   initialEdition?: string;
+  onEditionChange?: (edition: string) => void;
   variations: VariationCard[];
   fallbackPrice: number | null;
   fallbackRegularPrice: number | null;
@@ -66,6 +67,7 @@ export default function PurchasePanel({
   productSlug,
   region,
   initialEdition,
+  onEditionChange,
   variations,
   fallbackPrice,
   fallbackRegularPrice,
@@ -116,6 +118,7 @@ export default function PurchasePanel({
     selectedVariation,
     productId,
     productName,
+    region,
     selectedAttrs,
     groupedAttributes,
     regionInfo,
@@ -188,11 +191,12 @@ export default function PurchasePanel({
         value
       );
       setSelectedAttrs(attrs);
+      if (changedIndex === 0) onEditionChange?.(value);
 
       const next = aggregateVariation(variations, groupedAttributes, attrs, regionInfo, fallback);
       media.showVariationImage(next?.imageUrl?.trim() || null, changedIndex === 0);
     },
-    [variations, groupedAttributes, regionInfo, selectedAttrs, fallback, media]
+    [variations, groupedAttributes, regionInfo, selectedAttrs, fallback, media, onEditionChange]
   );
 
   const stepIds: StepId[] = showOptions ? ["options", "delivery", "details"] : ["delivery", "details"];
@@ -217,7 +221,7 @@ export default function PurchasePanel({
   });
 
   const addedSignature = `${activeStep}|${selectedVariation?.databaseId ?? 0}|${purchase.deliveryType ?? ""}`;
-  const justAdded = activeStep === "details" && addedKey === addedSignature;
+  const justAdded = (purchase.codeOnly || activeStep === "details") && addedKey === addedSignature;
 
   const submitAdd = () => {
     if (purchase.handleAddToCart()) setAddedKey(addedSignature);
@@ -226,6 +230,7 @@ export default function PurchasePanel({
   const formValid = purchase.isFormValid();
 
   const primaryLabel =
+    purchase.codeOnly ? (purchase.isAddingToCart ? "در حال پردازش..." : "افزودن به سبد خرید") :
     activeStep === "options"
       ? "ادامه: انتخاب روش تحویل"
       : activeStep === "delivery"
@@ -237,6 +242,7 @@ export default function PurchasePanel({
       : "افزودن به سبد خرید";
 
   const primaryDisabled =
+    purchase.codeOnly ? (!formValid || purchase.isAddingToCart || purchase.isCartFull) :
     activeStep === "options"
       ? !deliveryAvailable
       : activeStep === "delivery"
@@ -262,7 +268,8 @@ export default function PurchasePanel({
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (primaryDisabled) return;
-    if (activeStep === "options") setStep("delivery");
+    if (purchase.codeOnly) submitAdd();
+    else if (activeStep === "options") setStep("delivery");
     else if (activeStep === "delivery") setStep("details");
     else submitAdd();
   };
@@ -343,7 +350,7 @@ export default function PurchasePanel({
 
       <form onSubmit={handleSubmit} noValidate className="flex w-full flex-col gap-5">
         <div ref={stepperRef} className="scroll-mt-24">
-          <PurchaseStepper items={stepperItems} onSelect={(id) => setStep(id as StepId)} />
+          {!purchase.codeOnly && <PurchaseStepper items={stepperItems} onSelect={(id) => setStep(id as StepId)} />}
         </div>
 
         <StepViewport>
@@ -351,7 +358,7 @@ export default function PurchasePanel({
             key={activeStep}
             className="animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none"
           >
-            {activeStep === "options" && (
+            {(purchase.codeOnly ? showOptions : activeStep === "options") && (
               <div className="flex flex-col gap-4">
                 <VariationSelector
                   groupedAttributes={groupedAttributes}
@@ -359,22 +366,22 @@ export default function PurchasePanel({
                   onAttributeSelect={handleAttrSelect}
                   variations={variations}
                   regionInfo={regionInfo}
-                  deliveryType={purchase.deliveryType}
+                  deliveryType={purchase.codeOnly ? null : purchase.deliveryType}
                 />
                 {!deliveryAvailable && <UnavailableNotice />}
               </div>
             )}
 
-            {activeStep === "delivery" &&
+            {!purchase.codeOnly && activeStep === "delivery" &&
               (selectedVariation ? <DeliveryAndPrice step="delivery" purchase={purchase} /> : <UnavailableNotice />)}
 
-            {activeStep === "details" && selectedVariation && (
+            {(purchase.codeOnly || activeStep === "details") && selectedVariation && (
               <div className="flex flex-col gap-3">
                 <DeliveryAndPrice step="details" purchase={purchase} />
                 <div className="flex items-center justify-between gap-3 border border-brand-surface_hover bg-brand-surface px-4 py-3">
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className="text-xs text-brand-m_khonsa">قیمت نهایی</span>
-                    {selectedVariation.commissionDiscountBadge ? (
+                    {selectedVariation.commissionDiscountBadge && (purchase.regularPrice ?? 0) > (purchase.currentPrice ?? 0) ? (
                       <span className="w-fit bg-brand-sabz px-1.5 py-0.5 text-[10px] font-black text-brand-bg">
                         تخفیف ویژه
                       </span>
@@ -394,7 +401,7 @@ export default function PurchasePanel({
         <PurchaseActions
           label={primaryLabel}
           disabled={primaryDisabled}
-          onBack={goBack}
+          onBack={purchase.codeOnly ? undefined : goBack}
           burstKey={purchase.burstKey}
           hint={actionHint}
           notice={
