@@ -76,11 +76,12 @@ export default function CategoryHero({ banners, heading }: Props) {
               />
             </div>
           ))}
+          <div aria-hidden="true" className="absolute inset-0 z-20 bg-black/20 md:hidden" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#111215] via-transparent to-transparent opacity-90 block lg:hidden z-20"></div>
           <div className="absolute inset-0 bg-gradient-to-l from-[#111215] via-[#111215]/80 to-transparent w-full z-20 hidden md:block lg:hidden"></div>
         </div>
 
-        <div key={activeIndex} className="relative h-full flex flex-col items-center justify-end pb-8 px-12 text-center md:items-start md:justify-center md:pb-0 md:px-[5.5rem] md:text-right w-full md:max-w-2xl z-30">
+        <div key={activeIndex} className="relative h-full flex flex-col items-center justify-end pb-5 px-12 text-center md:items-start md:justify-center md:pb-0 md:px-[5.5rem] md:text-right w-full md:max-w-2xl z-30">
           {heading && (
             <h1 className="text-2xl md:text-4xl font-black text-white leading-tight mb-3">{heading}</h1>
           )}
@@ -93,11 +94,11 @@ export default function CategoryHero({ banners, heading }: Props) {
                 sizes="(max-width: 767px) 240px, 256px"
                 quality={85}
                 loading="lazy"
-                className="object-contain object-center md:object-right"
+                className="object-contain object-center drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)] md:object-right md:drop-shadow-none"
               />
             </div>
           )}
-          <p className="text-sm text-brand-white mb-4 max-w-lg leading-relaxed line-clamp-2">{currentBanner.subtitle}</p>
+          <p className="text-sm text-brand-white mb-4 max-w-lg leading-relaxed line-clamp-2 [text-shadow:0_1px_4px_rgba(0,0,0,0.8)] md:[text-shadow:none]">{currentBanner.subtitle}</p>
           <div className="flex justify-center md:justify-start">
             <Button href={currentBanner.link || "#"} variant="primary">
               مشاهده و خرید
