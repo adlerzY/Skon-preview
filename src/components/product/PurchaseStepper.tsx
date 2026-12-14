@@ -12,7 +12,7 @@ export interface StepperItem {
 export default function PurchaseStepper({ items }: { items: StepperItem[] }) {
   const [tip, setTip] = useState<string | null>(null);
   return (
-    <nav aria-label="مراحل خرید" dir="rtl" className="relative z-10 self-start">
+    <nav aria-label="مراحل خرید" dir="rtl" className="relative z-10 col-start-1 row-start-1 w-6 translate-x-full justify-self-start min-[1680px]:w-11">
       <ol className="flex flex-col gap-5">
         {items.map(({ id, label, value, status, onSelect }, index) => {
           const done = status === "done";
@@ -21,7 +21,7 @@ export default function PurchaseStepper({ items }: { items: StepperItem[] }) {
           return (
             <li key={id} className="relative">
               {index < items.length - 1 && (
-                <span aria-hidden="true" className={`absolute right-[21px] top-[22px] h-16 w-0.5 ${done ? "bg-brand-sabz" : "bg-brand-surface_hover"}`} />
+                <span aria-hidden="true" className={`absolute right-1/2 top-[22px] h-16 w-0.5 translate-x-1/2 ${done ? "bg-brand-sabz" : "bg-brand-surface_hover"}`} />
               )}
               <button
                 type="button"
@@ -37,10 +37,10 @@ export default function PurchaseStepper({ items }: { items: StepperItem[] }) {
                   setTip(onSelect || tip === id ? null : id);
                   onSelect?.();
                 }}
-                className={`relative grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-brand-blue ${onSelect ? "cursor-pointer" : "cursor-default"}`}
+                className={`relative grid h-11 w-full place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-brand-blue ${onSelect ? "cursor-pointer" : "cursor-default"}`}
               >
-                <span aria-hidden="true" className={`grid size-6 place-items-center rounded-full border text-xs font-black leading-none ${active
-                  ? "border-brand-blue bg-brand-blue text-white ring-4 ring-brand-blue/20"
+                <span aria-hidden="true" className={`grid size-[18px] place-items-center rounded-full border text-[11px] font-black leading-none min-[1680px]:size-6 min-[1680px]:text-xs ${active
+                  ? "border-brand-blue bg-brand-blue text-white ring-2 ring-brand-blue/20 min-[1680px]:ring-4"
                   : done ? "border-brand-sabz bg-brand-sabz text-brand-bg"
                   : "border-brand-surface_hover bg-brand-bg text-brand-m_khonsa"}`}>
                   {done ? <Check size={15} strokeWidth={3} /> : (index + 1).toLocaleString("fa-IR")}

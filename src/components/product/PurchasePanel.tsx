@@ -372,9 +372,9 @@ export default function PurchasePanel({
         onCtaClick={handleStickyCta}
       />
 
-      <form onSubmit={handleSubmit} noValidate dir="rtl" className="grid w-full min-w-0 grid-cols-[44px_minmax(0,1fr)] items-start gap-1 sm:gap-3">
+      <form onSubmit={handleSubmit} noValidate dir="rtl" className="grid w-full min-w-0 grid-cols-1 items-start">
         <PurchaseStepper items={stepperItems} />
-        <div ref={stepperRef} className="flex min-w-0 scroll-mt-24 flex-col gap-4">
+        <div ref={stepperRef} className="col-start-1 row-start-1 flex min-w-0 scroll-mt-24 flex-col gap-4">
           <div>
             <div aria-live="polite" aria-atomic="true" className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
               <h3 className="text-lg font-bold text-brand-active">{stepperItems[current].label}</h3>
