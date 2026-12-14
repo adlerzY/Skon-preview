@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type FormEvent } from "react";
-import { regionLabel } from "@/lib/regions";
-import { Check, ChevronDown } from "lucide-react";
+import { Check } from "lucide-react";
 import type { VariationCard } from "@/lib/graphql";
 import DeliveryAndPrice from "@/components/product/DeliveryAndPrice";
 import { PriceDisplay } from "@/components/product/PriceDisplay";
@@ -13,7 +12,6 @@ import PurchaseStepper, { type StepperItem } from "@/components/product/Purchase
 import PurchaseActions from "@/components/product/PurchaseActions";
 import StepViewport from "@/components/product/StepViewport";
 import {
-  DELIVERY_LABELS,
   hasAnyDelivery,
   useProductDelivery,
   type DeliveryType,
@@ -83,7 +81,6 @@ export default function PurchasePanel({
   const { showToast } = useToast();
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [addedKey, setAddedKey] = useState<string | null>(null);
-  const pickerRef = useRef<HTMLDetailsElement>(null);
   const stepperRef = useRef<HTMLDivElement>(null);
 
   const groupedAttributes = useMemo(() => buildGroupedAttributes(variations), [variations]);
@@ -208,41 +205,32 @@ export default function PurchasePanel({
 
   const stepIds: StepId[] = showOptions ? ["options", "delivery", "details"] : ["delivery", "details"];
 
-  const editionSummary = groupedAttributes.map(group => selectedAttrs[group.name]).filter(Boolean).join("، ");
-  const deliverySummary = purchase.deliveryType ? DELIVERY_LABELS[purchase.deliveryType] : undefined;
-  const regionName = hasRegionStep ? regionLabel(region) : undefined;
   const stepperItems: StepperItem[] = [];
-  if (regionName) {
+  if (hasRegionStep) {
     stepperItems.push({
-      id: "region", label: "ریجن", value: regionName, status: "done",
-      onSelect: regionPicker ? () => {
-        const picker = pickerRef.current;
-        if (picker) {
-          picker.open = !picker.open;
-          if (picker.open) picker.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
-        }
-      } : undefined,
+      id: "region",
+      label: "ریجن و نسخه",
+      status: activeStep === "options" ? "active" : "done",
+      onSelect: () => {
+        if (activeStep !== "options" && showOptions) setStep("options");
+      },
     });
   }
   if (purchase.codeOnly) {
-    stepperItems.push({ id: "code", label: showOptions ? "انتخاب نسخه و خرید کد" : "خرید کد فعال‌سازی", status: "active" });
+    if (!hasRegionStep) {
+      stepperItems.push({ id: "code", label: "انتخاب نسخه و خرید کد", status: "active" });
+    }
   } else {
     stepIds.forEach((id, index) => {
+      if (hasRegionStep && id === "options") return;
       const reachable = id === "options" || (id === "delivery" ? deliveryAvailable : Boolean(purchase.deliveryType));
       stepperItems.push({
         id, label: STEP_LABELS[id],
-        value: id === "options" ? editionSummary : id === "delivery" ? deliverySummary : undefined,
         status: id === activeStep ? "active" : index < stepIds.indexOf(activeStep) ? "done" : "upcoming",
         onSelect: reachable && id !== activeStep ? () => setStep(id) : undefined,
       });
     });
   }
-  const current = stepperItems.findIndex(item => item.status === "active");
-  const summary = [
-    regionName,
-    activeStep !== "options" && editionSummary,
-    activeStep === "details" && deliverySummary,
-  ].filter(Boolean).join(" · ");
 
   const addedSignature = `${activeStep}|${selectedVariation?.databaseId ?? 0}|${purchase.deliveryType ?? ""}`;
   const justAdded = (purchase.codeOnly || activeStep === "details") && addedKey === addedSignature;
@@ -375,34 +363,7 @@ export default function PurchasePanel({
       <form onSubmit={handleSubmit} noValidate dir="rtl" className="grid w-full min-w-0 grid-cols-1 items-start">
         <PurchaseStepper items={stepperItems} />
         <div ref={stepperRef} className="col-start-1 row-start-1 flex min-w-0 scroll-mt-24 flex-col gap-4">
-          <div>
-            <div aria-live="polite" aria-atomic="true" className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
-              <h3 className="text-lg font-bold text-brand-active">{stepperItems[current].label}</h3>
-              {stepperItems.length > 1 && (
-                <span className="text-xs text-brand-m_khonsa">
-                  مرحلهٔ {(current + 1).toLocaleString("fa-IR")} از {stepperItems.length.toLocaleString("fa-IR")}
-                </span>
-              )}
-            </div>
-            {regionPicker ? (
-              <details ref={pickerRef} className="group" onKeyDown={event => {
-                if (event.key === "Escape") {
-                  event.currentTarget.open = false;
-                  event.currentTarget.querySelector("summary")?.focus();
-                }
-              }}>
-                <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-x-2 text-sm text-brand-m_khonsa [overflow-wrap:anywhere] [&::-webkit-details-marker]:hidden">
-                  <bdi>{summary}</bdi>
-                  <span className="inline-flex items-center gap-1 text-xs text-brand-active">
-                    تغییر ریجن <ChevronDown size={14} className="group-open:rotate-180" />
-                  </span>
-                </summary>
-                <div className="pt-2">{regionPicker}</div>
-              </details>
-            ) : summary && (
-              <p className="text-sm text-brand-m_khonsa [overflow-wrap:anywhere]">{summary}</p>
-            )}
-          </div>
+          {regionPicker && <div className="min-w-0">{regionPicker}</div>}
           <StepViewport>
             <div
               key={activeStep}
