@@ -51,6 +51,7 @@ function UnavailableNotice() {
 interface PurchasePanelProps {
   productId: number;
   productName: string;
+  hasRegionStep?: boolean;
   productSlug: string;
   region: string;
   initialEdition?: string;
@@ -64,6 +65,7 @@ interface PurchasePanelProps {
 export default function PurchasePanel({
   productId,
   productName,
+  hasRegionStep = false,
   productSlug,
   region,
   initialEdition,
@@ -350,7 +352,14 @@ export default function PurchasePanel({
 
       <form onSubmit={handleSubmit} noValidate className="flex w-full flex-col gap-5">
         <div ref={stepperRef} className="scroll-mt-24">
-          {!purchase.codeOnly && <PurchaseStepper items={stepperItems} onSelect={(id) => setStep(id as StepId)} />}
+          <PurchaseStepper
+            hasRegionStep={hasRegionStep}
+            items={purchase.codeOnly ? [{
+              id: "code", label: showOptions ? "انتخاب گزینه‌ها و خرید کد" : "خرید کد فعال‌سازی",
+              status: "active", clickable: false,
+            }] : stepperItems}
+            onSelect={(id) => setStep(id as StepId)}
+          />
         </div>
 
         <StepViewport>

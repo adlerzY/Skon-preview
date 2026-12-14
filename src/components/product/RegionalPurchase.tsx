@@ -28,9 +28,14 @@ export default function RegionalPurchase({ available, variations, region, ...pro
 
   const selected = options.includes(selection);
   return (
-    <div className="flex flex-col gap-5">
+    <div dir="rtl" className="flex min-w-0 flex-col">
+      <div className="relative pb-3 pr-9">
+        {selected && <span aria-hidden="true" className="absolute bottom-0 right-[11px] top-5 w-0.5 bg-brand-sabz/60" />}
+        <span aria-hidden="true" className={"absolute right-0 top-0 flex size-6 items-center justify-center rounded-full text-xs font-bold " + (selected ? "bg-brand-sabz text-brand-bg" : "bg-brand-blue text-white")}>
+          {selected ? <Check size={15} strokeWidth={3} /> : "۱"}
+        </span>
       <fieldset className="min-w-0">
-        <legend className="mb-2 text-sm font-bold text-brand-active">ریجن این محصول</legend>
+        <legend className="mb-2 text-sm font-bold leading-6 text-brand-active">ریجن این محصول{selected && <span className="sr-only">، انتخاب شده</span>}</legend>
         <div className="flex flex-wrap gap-2">
           {options.map(slug => (
             <button type="button" key={slug} aria-pressed={slug === selection}
@@ -53,8 +58,9 @@ export default function RegionalPurchase({ available, variations, region, ...pro
             : `این خرید برای ${regionLabel(selection)} است. ریجن فروشگاه روی ${regionLabel(region)} می‌ماند.`}
         </p>
       </fieldset>
+      </div>
       {selected && (
-        <PurchasePanel {...props} key={selection} region={selection} variations={localCards}
+        <PurchasePanel {...props} hasRegionStep key={selection} region={selection} variations={localCards}
           initialEdition={edition} onEditionChange={setEdition} fallbackPrice={null} fallbackRegularPrice={null} />
       )}
     </div>
