@@ -72,33 +72,33 @@ export default function CategoryHero({ banners, heading }: Props) {
                 loading={index === 0 ? undefined : "lazy"}
                 quality={80}
                 sizes="(max-width: 1600px) 100vw, 1600px"
-                className="object-cover object-center"
+                className="object-cover object-left md:object-center"
               />
             </div>
           ))}
           <div className="absolute inset-0 bg-gradient-to-t from-[#111215] via-transparent to-transparent opacity-90 block lg:hidden z-20"></div>
-          <div className="absolute inset-0 bg-gradient-to-l from-[#111215] via-[#111215]/80 to-transparent w-full z-20 block lg:hidden"></div>
+          <div className="absolute inset-0 bg-gradient-to-l from-[#111215] via-[#111215]/80 to-transparent w-full z-20 hidden md:block lg:hidden"></div>
         </div>
 
-        <div key={activeIndex} className="relative h-full flex flex-col justify-center px-6 md:px-[5.5rem] w-full max-w-2xl z-30">
+        <div key={activeIndex} className="relative h-full flex flex-col items-center justify-end pb-8 px-12 text-center md:items-start md:justify-center md:pb-0 md:px-[5.5rem] md:text-right w-full md:max-w-2xl z-30">
           {heading && (
             <h1 className="text-2xl md:text-4xl font-black text-white leading-tight mb-3">{heading}</h1>
           )}
           {currentBanner.secondimage && (
-            <div className="relative w-48 h-16 md:w-64 md:h-24 mb-2 max-w-full">
+            <div className="relative w-60 h-24 md:w-64 md:h-24 mb-2 max-w-full">
               <Image
                 src={currentBanner.secondimage}
                 alt="Banner Logo"
                 fill
-                sizes="(max-width: 768px) 192px, 256px"
+                sizes="(max-width: 767px) 240px, 256px"
                 quality={85}
                 loading="lazy"
-                className="object-contain object-right"
+                className="object-contain object-center md:object-right"
               />
             </div>
           )}
           <p className="text-sm text-brand-white mb-4 max-w-lg leading-relaxed line-clamp-2">{currentBanner.subtitle}</p>
-          <div className="flex">
+          <div className="flex justify-center md:justify-start">
             <Button href={currentBanner.link || "#"} variant="primary">
               مشاهده و خرید
             </Button>
