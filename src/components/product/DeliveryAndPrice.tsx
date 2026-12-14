@@ -271,8 +271,8 @@ function DeliveryCard({
           : "cursor-pointer border-brand-surface_hover bg-brand-surface hover:border-brand-m_khonsa"
       }`}
     >
-      <div className="flex items-center gap-3">
-        <div className={`flex min-w-0 flex-1 items-center gap-3 ${dim}`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className={`flex min-w-0 flex-[1_1_10rem] items-center gap-2 ${dim}`}>
           <SelectionMark selected={selected} tone={meta.tone} disabled={!option.available} />
           <span className={`flex h-9 w-9 shrink-0 items-center justify-center border ${meta.iconWrap}`}>
             {meta.icon}

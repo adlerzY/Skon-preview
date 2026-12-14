@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Check } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type FormEvent } from "react";
+import { regionLabel } from "@/lib/regions";
+import { Check, ChevronDown } from "lucide-react";
 import type { VariationCard } from "@/lib/graphql";
 import DeliveryAndPrice from "@/components/product/DeliveryAndPrice";
 import { PriceDisplay } from "@/components/product/PriceDisplay";
@@ -12,6 +13,7 @@ import PurchaseStepper, { type StepperItem } from "@/components/product/Purchase
 import PurchaseActions from "@/components/product/PurchaseActions";
 import StepViewport from "@/components/product/StepViewport";
 import {
+  DELIVERY_LABELS,
   hasAnyDelivery,
   useProductDelivery,
   type DeliveryType,
@@ -52,6 +54,7 @@ interface PurchasePanelProps {
   productId: number;
   productName: string;
   hasRegionStep?: boolean;
+  regionPicker?: ReactNode;
   productSlug: string;
   region: string;
   initialEdition?: string;
@@ -66,6 +69,7 @@ export default function PurchasePanel({
   productId,
   productName,
   hasRegionStep = false,
+  regionPicker,
   productSlug,
   region,
   initialEdition,
@@ -79,6 +83,7 @@ export default function PurchasePanel({
   const { showToast } = useToast();
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [addedKey, setAddedKey] = useState<string | null>(null);
+  const pickerRef = useRef<HTMLDetailsElement>(null);
   const stepperRef = useRef<HTMLDivElement>(null);
 
   const groupedAttributes = useMemo(() => buildGroupedAttributes(variations), [variations]);
@@ -203,24 +208,41 @@ export default function PurchasePanel({
 
   const stepIds: StepId[] = showOptions ? ["options", "delivery", "details"] : ["delivery", "details"];
 
-  const stepperItems: StepperItem[] = stepIds.map((id): StepperItem => {
-    const done =
-      id === "options"
-        ? Boolean(selectedVariation) && deliveryAvailable
-        : id === "delivery"
-        ? Boolean(purchase.deliveryType)
-        : false;
-
-    const reachable =
-      id === "options" ? showOptions : id === "delivery" ? deliveryAvailable : Boolean(purchase.deliveryType);
-
-    return {
-      id,
-      label: STEP_LABELS[id],
-      status: id === activeStep ? "active" : done ? "done" : "upcoming",
-      clickable: reachable && id !== activeStep,
-    };
-  });
+  const editionSummary = groupedAttributes.map(group => selectedAttrs[group.name]).filter(Boolean).join("، ");
+  const deliverySummary = purchase.deliveryType ? DELIVERY_LABELS[purchase.deliveryType] : undefined;
+  const regionName = hasRegionStep ? regionLabel(region) : undefined;
+  const stepperItems: StepperItem[] = [];
+  if (regionName) {
+    stepperItems.push({
+      id: "region", label: "ریجن", value: regionName, status: "done",
+      onSelect: regionPicker ? () => {
+        const picker = pickerRef.current;
+        if (picker) {
+          picker.open = !picker.open;
+          if (picker.open) picker.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
+        }
+      } : undefined,
+    });
+  }
+  if (purchase.codeOnly) {
+    stepperItems.push({ id: "code", label: showOptions ? "انتخاب نسخه و خرید کد" : "خرید کد فعال‌سازی", status: "active" });
+  } else {
+    stepIds.forEach((id, index) => {
+      const reachable = id === "options" || (id === "delivery" ? deliveryAvailable : Boolean(purchase.deliveryType));
+      stepperItems.push({
+        id, label: STEP_LABELS[id],
+        value: id === "options" ? editionSummary : id === "delivery" ? deliverySummary : undefined,
+        status: id === activeStep ? "active" : index < stepIds.indexOf(activeStep) ? "done" : "upcoming",
+        onSelect: reachable && id !== activeStep ? () => setStep(id) : undefined,
+      });
+    });
+  }
+  const current = stepperItems.findIndex(item => item.status === "active");
+  const summary = [
+    regionName,
+    activeStep !== "options" && editionSummary,
+    activeStep === "details" && deliverySummary,
+  ].filter(Boolean).join(" · ");
 
   const addedSignature = `${activeStep}|${selectedVariation?.databaseId ?? 0}|${purchase.deliveryType ?? ""}`;
   const justAdded = (purchase.codeOnly || activeStep === "details") && addedKey === addedSignature;
@@ -350,86 +372,106 @@ export default function PurchasePanel({
         onCtaClick={handleStickyCta}
       />
 
-      <form onSubmit={handleSubmit} noValidate className="flex w-full flex-col gap-5">
-        <div ref={stepperRef} className="scroll-mt-24">
-          <PurchaseStepper
-            hasRegionStep={hasRegionStep}
-            items={purchase.codeOnly ? [{
-              id: "code", label: showOptions ? "انتخاب گزینه‌ها و خرید کد" : "خرید کد فعال‌سازی",
-              status: "active", clickable: false,
-            }] : stepperItems}
-            onSelect={(id) => setStep(id as StepId)}
-          />
-        </div>
-
-        <StepViewport>
-          <div
-            key={activeStep}
-            className="animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none"
-          >
-            {(purchase.codeOnly ? showOptions : activeStep === "options") && (
-              <div className="flex flex-col gap-4">
-                <VariationSelector
-                  groupedAttributes={groupedAttributes}
-                  selectedAttrs={selectedAttrs}
-                  onAttributeSelect={handleAttrSelect}
-                  variations={variations}
-                  regionInfo={regionInfo}
-                  deliveryType={purchase.codeOnly ? null : purchase.deliveryType}
-                />
-                {!deliveryAvailable && <UnavailableNotice />}
-              </div>
-            )}
-
-            {!purchase.codeOnly && activeStep === "delivery" &&
-              (selectedVariation ? <DeliveryAndPrice step="delivery" purchase={purchase} /> : <UnavailableNotice />)}
-
-            {(purchase.codeOnly || activeStep === "details") && selectedVariation && (
-              <div className="flex flex-col gap-3">
-                <DeliveryAndPrice step="details" purchase={purchase} />
-                <div className="flex items-center justify-between gap-3 border border-brand-surface_hover bg-brand-surface px-4 py-3">
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <span className="text-xs text-brand-m_khonsa">قیمت نهایی</span>
-                    {selectedVariation.commissionDiscountBadge && (purchase.regularPrice ?? 0) > (purchase.currentPrice ?? 0) ? (
-                      <span className="w-fit bg-brand-sabz px-1.5 py-0.5 text-[10px] font-black text-brand-bg">
-                        تخفیف ویژه
-                      </span>
-                    ) : null}
-                  </div>
-                  <PriceDisplay
-                    price={purchase.currentPrice}
-                    regularPrice={purchase.regularPrice ?? undefined}
-                    compact
-                  />
-                </div>
-              </div>
+      <form onSubmit={handleSubmit} noValidate dir="rtl" className="grid w-full min-w-0 grid-cols-[44px_minmax(0,1fr)] items-start gap-1 sm:gap-3">
+        <PurchaseStepper items={stepperItems} />
+        <div ref={stepperRef} className="flex min-w-0 scroll-mt-24 flex-col gap-4">
+          <div>
+            <div aria-live="polite" aria-atomic="true" className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+              <h3 className="text-lg font-bold text-brand-active">{stepperItems[current].label}</h3>
+              {stepperItems.length > 1 && (
+                <span className="text-xs text-brand-m_khonsa">
+                  مرحلهٔ {(current + 1).toLocaleString("fa-IR")} از {stepperItems.length.toLocaleString("fa-IR")}
+                </span>
+              )}
+            </div>
+            {regionPicker ? (
+              <details ref={pickerRef} className="group" onKeyDown={event => {
+                if (event.key === "Escape") {
+                  event.currentTarget.open = false;
+                  event.currentTarget.querySelector("summary")?.focus();
+                }
+              }}>
+                <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-x-2 text-sm text-brand-m_khonsa [overflow-wrap:anywhere] [&::-webkit-details-marker]:hidden">
+                  <bdi>{summary}</bdi>
+                  <span className="inline-flex items-center gap-1 text-xs text-brand-active">
+                    تغییر ریجن <ChevronDown size={14} className="group-open:rotate-180" />
+                  </span>
+                </summary>
+                <div className="pt-2">{regionPicker}</div>
+              </details>
+            ) : summary && (
+              <p className="text-sm text-brand-m_khonsa [overflow-wrap:anywhere]">{summary}</p>
             )}
           </div>
-        </StepViewport>
+          <StepViewport>
+            <div
+              key={activeStep}
+              className="animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none"
+            >
+              {(purchase.codeOnly ? showOptions : activeStep === "options") && (
+                <div className="flex flex-col gap-4">
+                  <VariationSelector
+                    groupedAttributes={groupedAttributes}
+                    selectedAttrs={selectedAttrs}
+                    onAttributeSelect={handleAttrSelect}
+                    variations={variations}
+                    regionInfo={regionInfo}
+                    deliveryType={purchase.codeOnly ? null : purchase.deliveryType}
+                  />
+                  {!deliveryAvailable && <UnavailableNotice />}
+                </div>
+              )}
 
-        <PurchaseActions
-          label={primaryLabel}
-          disabled={primaryDisabled}
-          onBack={purchase.codeOnly ? undefined : goBack}
-          burstKey={purchase.burstKey}
-          hint={actionHint}
-          notice={
-            justAdded ? (
-              <div
-                role="status"
-                className="flex items-center justify-between gap-3 border border-brand-sabz/30 bg-brand-sabz/10 px-3 py-2.5 text-xs font-bold text-brand-sabz animate-in fade-in duration-200"
-              >
-                <span className="flex items-center gap-1.5">
-                  <Check size={14} strokeWidth={3} />
-                  به سبد خرید اضافه شد
-                </span>
-                <Link href="/cart" className="text-white hover:underline">
-                  مشاهده سبد خرید
-                </Link>
-              </div>
-            ) : null
-          }
-        />
+              {!purchase.codeOnly && activeStep === "delivery" &&
+                (selectedVariation ? <DeliveryAndPrice step="delivery" purchase={purchase} /> : <UnavailableNotice />)}
+
+              {(purchase.codeOnly || activeStep === "details") && selectedVariation && (
+                <div className="flex flex-col gap-3">
+                  <DeliveryAndPrice step="details" purchase={purchase} />
+                  <div className="flex items-center justify-between gap-3 border border-brand-surface_hover bg-brand-surface px-4 py-3">
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <span className="text-xs text-brand-m_khonsa">قیمت نهایی</span>
+                      {selectedVariation.commissionDiscountBadge && (purchase.regularPrice ?? 0) > (purchase.currentPrice ?? 0) ? (
+                        <span className="w-fit bg-brand-sabz px-1.5 py-0.5 text-[10px] font-black text-brand-bg">
+                          تخفیف ویژه
+                        </span>
+                      ) : null}
+                    </div>
+                    <PriceDisplay
+                      price={purchase.currentPrice}
+                      regularPrice={purchase.regularPrice ?? undefined}
+                      compact
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          </StepViewport>
+
+          <PurchaseActions
+            label={primaryLabel}
+            disabled={primaryDisabled}
+            onBack={purchase.codeOnly ? undefined : goBack}
+            burstKey={purchase.burstKey}
+            hint={actionHint}
+            notice={
+              justAdded ? (
+                <div
+                  role="status"
+                  className="flex items-center justify-between gap-3 border border-brand-sabz/30 bg-brand-sabz/10 px-3 py-2.5 text-xs font-bold text-brand-sabz animate-in fade-in duration-200"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Check size={14} strokeWidth={3} />
+                    به سبد خرید اضافه شد
+                  </span>
+                  <Link href="/cart" className="text-white hover:underline">
+                    مشاهده سبد خرید
+                  </Link>
+                </div>
+              ) : null
+            }
+          />
+        </div>
       </form>
     </>
   );

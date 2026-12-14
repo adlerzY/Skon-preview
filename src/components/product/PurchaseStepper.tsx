@@ -1,54 +1,55 @@
 import { Check } from "lucide-react";
+import { useState } from "react";
 
 export interface StepperItem {
   id: string;
   label: string;
+  value?: string;
   status: "done" | "active" | "upcoming";
-  clickable: boolean;
+  onSelect?: () => void;
 }
 
-interface PurchaseStepperProps {
-  hasRegionStep: boolean;
-  items: readonly StepperItem[];
-  onSelect: (id: string) => void;
-}
-
-export default function PurchaseStepper({ items, onSelect, hasRegionStep }: PurchaseStepperProps) {
+export default function PurchaseStepper({ items }: { items: StepperItem[] }) {
+  const [tip, setTip] = useState<string | null>(null);
   return (
-    <nav aria-label="مراحل خرید" dir="rtl" className="w-full">
-      <ol className="flex flex-col">
-        {items.map((item, index) => {
-          const active = item.status === "active";
-          const done = item.status === "done";
-          const next = items[index + 1];
-          const label = (
-            <>
-              <span className={"relative flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold " + (
-                active ? "border-brand-blue bg-brand-blue text-white ring-4 ring-brand-blue/15"
-                  : done ? "border-brand-sabz bg-brand-sabz text-brand-bg"
-                  : "border-brand-surface_hover bg-brand-bg text-brand-surface_m"
-              )}>
-                {done ? <><Check size={15} strokeWidth={3} aria-hidden="true" /><span className="sr-only">انجام شده</span></>
-                  : (index + (hasRegionStep ? 2 : 1)).toLocaleString("fa-IR")}
-              </span>
-              <span className={active ? "text-sm font-bold text-white" : "text-xs font-medium text-brand-surface_m"}>
-                {item.label}
-              </span>
-            </>
-          );
+    <nav aria-label="مراحل خرید" dir="rtl" className="relative z-10 self-start">
+      <ol className="flex flex-col gap-5">
+        {items.map(({ id, label, value, status, onSelect }, index) => {
+          const done = status === "done";
+          const active = status === "active";
+          const description = value ? `${label} · ${value}` : label;
           return (
-            <li key={item.id} aria-current={active ? "step" : undefined} className="relative">
-              {(index > 0 || hasRegionStep) && (
-                <span aria-hidden="true" className={"absolute right-[11px] top-0 h-5 w-0.5 " + (done || active ? "bg-brand-sabz/60" : "bg-brand-surface_hover")} />
+            <li key={id} className="relative">
+              {index < items.length - 1 && (
+                <span aria-hidden="true" className={`absolute right-[21px] top-[22px] h-16 w-0.5 ${done ? "bg-brand-sabz" : "bg-brand-surface_hover"}`} />
               )}
-              {next && <span aria-hidden="true" className={"absolute bottom-0 right-[11px] top-5 w-0.5 " + (done && next.status !== "upcoming" ? "bg-brand-sabz/60" : "bg-brand-surface_hover")} />}
-              {item.clickable ? (
-                <button type="button" onClick={() => onSelect(item.id)}
-                  className="relative flex min-h-10 w-full items-center gap-3 rounded focus-visible:outline-2 focus-visible:outline-brand-blue hover:bg-brand-surface_hover/30">
-                  {label}
-                </button>
-              ) : (
-                <div className="relative flex min-h-10 items-center gap-3">{label}</div>
+              <button
+                type="button"
+                aria-current={active ? "step" : undefined}
+                aria-label={`${description}${done ? "، انتخاب شده" : ""}`}
+                aria-disabled={!onSelect}
+                onPointerEnter={event => { if (event.pointerType === "mouse") setTip(id); }}
+                onMouseLeave={() => setTip(null)}
+                onFocus={event => { if (event.currentTarget.matches(":focus-visible")) setTip(id); }}
+                onBlur={() => setTip(null)}
+                onKeyDown={event => { if (event.key === "Escape") setTip(null); }}
+                onClick={() => {
+                  setTip(onSelect || tip === id ? null : id);
+                  onSelect?.();
+                }}
+                className={`relative grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-brand-blue ${onSelect ? "cursor-pointer" : "cursor-default"}`}
+              >
+                <span aria-hidden="true" className={`grid size-6 place-items-center rounded-full border text-xs font-black leading-none ${active
+                  ? "border-brand-blue bg-brand-blue text-white ring-4 ring-brand-blue/20"
+                  : done ? "border-brand-sabz bg-brand-sabz text-brand-bg"
+                  : "border-brand-surface_hover bg-brand-bg text-brand-m_khonsa"}`}>
+                  {done ? <Check size={15} strokeWidth={3} /> : (index + 1).toLocaleString("fa-IR")}
+                </span>
+              </button>
+              {tip === id && (
+                <span aria-hidden="true" className="pointer-events-none absolute right-full top-1/2 z-10 w-max max-w-[min(12rem,55vw)] -translate-y-1/2 rounded border border-brand-surface_hover bg-brand-surface px-3 py-2 text-xs leading-5 text-white shadow-lg [overflow-wrap:anywhere]">
+                  {description}
+                </span>
               )}
             </li>
           );

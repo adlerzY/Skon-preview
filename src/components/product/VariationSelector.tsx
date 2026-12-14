@@ -200,7 +200,7 @@ export default function VariationSelector({
                   onClick={() =>
                     state.available && onAttributeSelect(group.name, opt.value)
                   }
-                  className={`flex w-full items-center gap-3 border p-5 text-right transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-blue/60 ${
+                  className={`flex w-full flex-wrap items-center gap-3 border p-3 sm:p-5 text-right transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-blue/60 ${
                     isSelected
                       ? "border-brand-blue bg-brand-blue/10"
                       : state.available
@@ -223,7 +223,7 @@ export default function VariationSelector({
                   )}
 
                   <span
-                    className={`flex-1 text-sm font-bold leading-tight ${
+                    className={`min-w-0 flex-[1_1_6rem] text-sm font-bold leading-tight [overflow-wrap:anywhere] ${
                       isSelected
                         ? "text-brand-active"
                         : state.available
