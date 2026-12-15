@@ -30,11 +30,12 @@ function checkMemoryRateLimit(key: string, max: number, windowMs: number): boole
 }
 
 const isProduction = process.env.NODE_ENV === "production";
-const hasUpstash = Boolean(
+const isStaging = process.env.APP_ENV === "staging" || process.env.VERCEL === "1";
+const hasUpstash = !isStaging && Boolean(
   process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
 );
 const allowMemoryFallback =
-  process.env.RATE_LIMIT_ALLOW_MEMORY_FALLBACK === "true" || !isProduction;
+  process.env.RATE_LIMIT_ALLOW_MEMORY_FALLBACK === "true" || !isProduction || isStaging;
 const trustProxyHeaders = isProduction
   ? process.env.RATE_LIMIT_TRUST_PROXY_HEADERS === "true"
   : process.env.RATE_LIMIT_TRUST_PROXY_HEADERS !== "false";

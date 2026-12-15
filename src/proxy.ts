@@ -530,6 +530,21 @@ async function proxyInner(request: NextRequest) {
 }
 
 export async function proxy(request: NextRequest) {
+  if (process.env.APP_ENV === "staging" || process.env.VERCEL === "1") {
+    const path = request.nextUrl.pathname;
+    const readApis = new Set(["/api/search", "/api/header/games", "/api/header/navigation", "/api/blog/posts", "/api/reviews/list", "/api/health"]);
+    if (!["GET", "HEAD"].includes(request.method) ||
+        ((path === "/api" || path.startsWith("/api/")) && !readApis.has(path)) ||
+        /^\/(?:[^/]+\/)?(?:cart|checkout|my-account|admin|admin-login|login|register)(?:\/|$)/i.test(path)) {
+      return new NextResponse("Staging is read-only", { status: 403, headers: { "X-Robots-Tag": "noindex, nofollow" } });
+    }
+    for (const name of [AUTH_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE, SESSION_ID_COOKIE, REFRESH_COOLDOWN_COOKIE]) {
+      request.cookies.delete(name);
+    }
+    const response = await proxyInner(request);
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return response;
+  }
   const rejected = originGuard(request) ?? csrfGuard(request);
 
   if (rejected) {
@@ -544,5 +559,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/|.*\\..*).*)"],
+  matcher: ["/api/:path*", "/((?!_next/|.*\\..*).*)"],
 };
