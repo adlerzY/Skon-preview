@@ -1,5 +1,6 @@
 
 import { createRequire } from 'node:module';
+import { IS_STAGING as isStaging } from './src/lib/staging-environment.mjs';
 
 const require = createRequire(import.meta.url);
 let withBundleAnalyzer = (config) => config;
@@ -15,8 +16,6 @@ if (process.env.ANALYZE === 'true') {
 const noIndexHeaders = [
   { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
 ];
-
-const isStaging = process.env.APP_ENV === 'staging' || process.env.VERCEL === '1';
 
 const stagingCacheHeaders = [
   { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
