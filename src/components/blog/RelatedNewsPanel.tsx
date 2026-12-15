@@ -1,3 +1,4 @@
+import { selectSeoCategory } from "@/lib/seo/category";
 import Image from "next/image";
 import Link from "next/link";
 import { Newspaper, Package } from "lucide-react";
@@ -34,7 +35,7 @@ export default function RelatedNewsPanel({
           </span>
           <div className="flex flex-col gap-1">
             {relatedProducts.map((p) => {
-              const category = p.productCategories?.nodes?.[0];
+              const category = selectSeoCategory(p.productCategories?.nodes);
               return (
                 <Link
                   key={p.id}

@@ -59,6 +59,7 @@ export function aggregateVariation(
   let accCodeStock: number | undefined = undefined;
   const variationIdsByDelivery: { direct?: number; gift?: number; code?: number } = {};
 
+  // A label like "Gift Card" must never override the server’s method prices.
   for (const candidate of candidates) {
     if (candidate.parsedPrice != null && (accPrice === null || candidate.parsedPrice < accPrice)) {
       accPrice = candidate.parsedPrice;
@@ -92,34 +93,6 @@ export function aggregateVariation(
           typeof candidate.parsedCodeRegularPrice === "number"
             ? candidate.parsedCodeRegularPrice
             : candidate.parsedCodePrice;
-        accCodeStock = candidate.codeStockCount;
-        variationIdsByDelivery.code = candidate.databaseId;
-      }
-    }
-
-    const comboText = candidate.attributes?.map((attr) => attr.value.toLowerCase()).join(" ") ?? "";
-
-    if (
-      (comboText.includes("گیفت") || comboText.includes("gift")) &&
-      candidate.parsedPrice != null &&
-      accGift === "disabled"
-    ) {
-      accGift = candidate.parsedPrice;
-      accGiftRegular = candidate.parsedRegularPrice ?? candidate.parsedPrice;
-      variationIdsByDelivery.gift = candidate.databaseId;
-    }
-
-    if ((comboText.includes("کد") || comboText.includes("code")) && candidate.parsedPrice != null) {
-      const currentViable = typeof accCodeStock === "number" && accCodeStock > 0;
-      const candidateViable = typeof candidate.codeStockCount === "number" && candidate.codeStockCount > 0;
-      const shouldReplace =
-        accCode === "disabled" ||
-        (candidateViable && !currentViable) ||
-        (candidateViable === currentViable && candidate.parsedPrice < (accCode as number));
-
-      if (shouldReplace) {
-        accCode = candidate.parsedPrice;
-        accCodeRegular = candidate.parsedRegularPrice ?? candidate.parsedPrice;
         accCodeStock = candidate.codeStockCount;
         variationIdsByDelivery.code = candidate.databaseId;
       }

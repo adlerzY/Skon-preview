@@ -1,16 +1,12 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getAuthToken, getCurrentUser } from "@/lib/auth/session";
-import { fetchGraphQL } from "@/lib/graphql";
-import { CUSTOMER_ORDERS_QUERY } from "@/lib/graphql/auth";
+import { customerOrders } from "@/lib/graphql/customerOrders";
 import OrdersPaginated from "@/components/account/OrdersPaginated";
 import AccountPageFrame from "@/components/account/AccountPageFrame";
 import { AccountOrdersLoadingShell } from "@/components/account/AccountPageLoadingShell";
-import { keepVisibleOrder } from "@/lib/orderVisibility";
 
-type OrdersData = Awaited<ReturnType<typeof fetchGraphQL>>;
-
-const ALL_STATUSES = ["PENDING", "PROCESSING", "ON_HOLD", "COMPLETED", "CANCELLED", "REFUNDED", "FAILED"];
+type OrdersData = Awaited<ReturnType<typeof customerOrders>>;
 
 async function OrdersDataStream({
   dataPromise,
@@ -22,9 +18,9 @@ async function OrdersDataStream({
   paymentOrderId?: number;
 }) {
   const data = await dataPromise;
-  const orders = (data?.myOrders?.nodes ?? []).filter(keepVisibleOrder);
-  const pageInfo = data?.myOrders?.pageInfo ?? { hasNextPage: false, endCursor: null };
-  const downloadableItems = data?.customer?.downloadableItems?.nodes ?? [];
+  const orders = data?.orders ?? [];
+  const pageInfo = data?.pageInfo ?? { hasNextPage: false, endCursor: null };
+  const downloadableItems = data?.downloadableItems ?? [];
 
   return (
     <OrdersPaginated
@@ -45,7 +41,8 @@ export default async function OrdersView({
   paymentOrderId?: number;
 }) {
   const token = await getAuthToken();
-  const dataPromise = fetchGraphQL(CUSTOMER_ORDERS_QUERY, { statuses: ALL_STATUSES }, [], "no-store", token || undefined);
+  if (!token) redirect("/my-account");
+  const dataPromise = customerOrders(token, paymentOrderId);
   const user = await getCurrentUser();
 
   if (!user) redirect("/my-account");

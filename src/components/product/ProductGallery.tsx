@@ -85,7 +85,7 @@ export default function ProductGallery({
           onLoad={() => setThumbsReady(true)}
           onError={() => setThumbsReady(true)}
           className="object-cover transition-opacity duration-300"
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 92vw, 58vw"
+          sizes="(max-width: 1023px) calc(100vw - 48px), (max-width: 1599px) calc(66.67vw - 40px), 1027px"
         />
         {images.length > 1 && (
           <>

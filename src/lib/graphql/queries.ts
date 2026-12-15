@@ -3,7 +3,7 @@ import { unstable_cache } from "next/cache";
 import { fetchGraphQL } from "./client";
 import { formatProducts, sanitizeHtml } from "./utils";
 import { extractTocAndInjectIds } from "@/lib/blogToc";
-import { HeaderCategoryNode, HeroTabItem, ProductNode } from "./types";
+import type { HeaderCategoryNode, HeroTabItem, ProductNode } from "./types";
 import { KNOWN_REGIONS } from "@/lib/regions";
 import { cache } from "react";
 import {
@@ -177,13 +177,9 @@ const cachedHeaderRegions = unstable_cache(
   { tags: ["regions"], revalidate: 900 }
 );
 
-export async function getHeaderPublicNavigationData() {
-  return cachedHeaderNavigation();
-}
+export const getHeaderPublicNavigationData = cache(cachedHeaderNavigation);
 
-export async function getHeaderRegionsData() {
-  return cachedHeaderRegions();
-}
+export const getHeaderRegionsData = cache(cachedHeaderRegions);
 
 const cachedHomeHero = unstable_cache(
   async () => {
@@ -216,14 +212,14 @@ const cachedHomeHero = unstable_cache(
   { tags: ["banners", "home"], revalidate: 900 }
 );
 
-export async function getHomeHeroData() {
+export const getHomeHeroData = cache(async () => {
   try {
     return await cachedHomeHero();
   } catch (error) {
     console.error("getHomeHeroData failed:", error);
     return { banners: [] as Banner[], heroTabs: [] as HeroTabItem[] };
   }
-}
+});
 
 const cachedHomeFeatured = unstable_cache(
   async (activeRegion: string) => {
@@ -327,9 +323,9 @@ const CATEGORY_SHELL_QUERY = `
 
 const CATEGORY_PRODUCTS_QUERY = `
   ${PRODUCT_CARD_FIELDS}
-  query GetCategoryProducts($category: String, $regionSlug: String, $after: String) {
+  query GetCategoryProducts($category: String, $regionSlug: String, $after: String, $first: Int!) {
     products(
-      first: 100
+      first: $first
       after: $after
       where: { category: $category, status: "PUBLISH", regionSlug: $regionSlug, orderby: { field: DATE, order: DESC } }
     ) {
@@ -374,7 +370,9 @@ async function loadCategoryShell(slug: string) {
 
 export const getCategoryShell = cache(loadCategoryShell);
 
-export async function getCategoryProducts(slug: string, activeRegion: string = "eu"): Promise<ProductNode[]> {
+const RELATED_LIMIT = 5;
+
+async function loadCategoryProducts(slug: string, activeRegion: string, related: boolean): Promise<ProductNode[]> {
   if (!slug) return [];
 
   const categoryTag = buildSlugTag("category", slug);
@@ -385,10 +383,14 @@ export async function getCategoryProducts(slug: string, activeRegion: string = "
       const collected: ProductNode[] = [];
       let after: string | null = null;
 
+      // Cache six candidates per category and region. Exclude the current product
+      // outside the cache so different product pages can share the result.
+      const cursors = new Set<string>();
       for (let page = 0; page < MAX_CATEGORY_PRODUCT_PAGES; page += 1) {
+        const first = related && page === 0 ? RELATED_LIMIT + 1 : 100;
         const data: any = await fetchGraphQL(
           CATEGORY_PRODUCTS_QUERY,
-          { category: slug, regionSlug: activeRegion, after },
+          { category: slug, regionSlug: activeRegion, after, first },
           ["products", "products-pricing", categoryTag, categoryPricingTag],
           "no-store"
         );
@@ -398,17 +400,18 @@ export async function getCategoryProducts(slug: string, activeRegion: string = "
         }
 
         const connection = data.products;
-        collected.push(...(connection?.nodes ?? []));
-
-        if (!connection?.pageInfo?.hasNextPage || !connection.pageInfo.endCursor) break;
-        after = connection.pageInfo.endCursor;
+        const available = formatProducts(connection?.nodes ?? [], true, activeRegion)
+          .filter(p => p.isAvailableInRegion !== false);
+        collected.push(...available);
+        if (related && collected.length > RELATED_LIMIT) return collected.slice(0, RELATED_LIMIT + 1);
+        const cursor = connection?.pageInfo?.endCursor;
+        if (!connection?.pageInfo?.hasNextPage || !cursor || cursors.has(cursor)) break;
+        cursors.add(cursor);
+        after = cursor;
       }
-
-      return formatProducts(collected, true, activeRegion).filter(
-        (p) => p.isAvailableInRegion !== false
-      );
+      return collected;
     },
-    ["category-products-v2", slug, activeRegion],
+    [related ? "category-related-v1" : "category-products-v2", slug, activeRegion],
     { tags: ["products", "products-pricing", categoryTag, categoryPricingTag], revalidate: 900 }
   );
 
@@ -418,6 +421,15 @@ export async function getCategoryProducts(slug: string, activeRegion: string = "
     console.error("getCategoryProducts failed:", error);
     return [];
   }
+}
+
+export function getCategoryProducts(slug: string, activeRegion = "eu") {
+  return loadCategoryProducts(slug, activeRegion, false);
+}
+
+export async function getRelatedProducts(slug: string, region: string, excludeSlug: string) {
+  const candidates = await loadCategoryProducts(slug, region, true);
+  return candidates.filter(product => product.slug !== excludeSlug).slice(0, RELATED_LIMIT);
 }
 
 export async function getProducts(categorySlug: string, activeRegion: string = "eu"): Promise<ProductNode[]> {

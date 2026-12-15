@@ -5,7 +5,7 @@ import { Loader2, Search } from "lucide-react";
 import OrdersTable from "./OrdersTable";
 import FilterTabs from "@/components/ui/FilterTabs";
 import PaymentResultBanner from "./PaymentResultBanner";
-import { mergeOrderStatus, orderNeedsPolling, waitingForCode } from "@/lib/orderStatus";
+import { appendOrders, nextPollId, mergeOrderStatus, orderNeedsPolling, waitingForCode } from "@/lib/orderStatus";
 import { resolvePaymentBanner } from "@/lib/paymentBanner";
 
 interface PageInfo {
@@ -42,8 +42,10 @@ async function requestOrders(
   search: string,
   after?: string | null,
   signal?: AbortSignal,
+  returnedId?: number,
 ): Promise<OrdersResponse> {
   const params = new URLSearchParams({ status });
+  if (returnedId && !search && !after && status === "ALL") params.set("returnedId", String(returnedId));
   if (search) params.set("search", search);
   if (after) params.set("after", after);
 
@@ -148,6 +150,7 @@ export default function OrdersPaginated({
           nextSearch,
           null,
           controller.signal,
+          paymentOrderId,
         );
 
         if (controller.signal.aborted || generationRef.current !== generation) return;
@@ -155,7 +158,7 @@ export default function OrdersPaginated({
         const committedFilters = { status: nextStatus, search: nextSearch };
         appliedFiltersRef.current = committedFilters;
         setAppliedFilters(committedFilters);
-          pollCountRef.current = 0;
+        pollCountRef.current = 0;
         applyFirstPage(data);
       } catch {
         if (!controller.signal.aborted && generationRef.current === generation) {
@@ -170,7 +173,7 @@ export default function OrdersPaginated({
         }
       }
     },
-    [applyFirstPage],
+    [applyFirstPage, paymentOrderId],
   );
 
   // Search stays debounced; status changes are applied immediately.
@@ -209,7 +212,7 @@ export default function OrdersPaginated({
       if (ownerAbortRef.current) return schedule();
       busy = true;
       const generation = generationRef.current;
-      const id = ids[cursor++ % ids.length];
+      const id = nextPollId(ids, paymentOrderId, cursor++);
       const controller = new AbortController();
       pollAbortRef.current = controller;
       pollCountRef.current++;
@@ -252,7 +255,7 @@ export default function OrdersPaginated({
       pollAbortRef.current?.abort();
       pollAbortRef.current = null;
     };
-  }, [pollIds]);
+  }, [pollIds, paymentOrderId]);
 
   // Called after order actions; it supersedes stale list/poll requests and refreshes the
   // current selection. If a filter request is already in flight, refresh its latest target.
@@ -280,7 +283,7 @@ export default function OrdersPaginated({
     setError("");
 
     try {
-      const data = await requestOrders(filters.status, filters.search, null, controller.signal);
+      const data = await requestOrders(filters.status, filters.search, null, controller.signal, paymentOrderId);
 
       if (controller.signal.aborted || generationRef.current !== generation) return;
 
@@ -300,7 +303,7 @@ export default function OrdersPaginated({
         setIsLoading(false);
       }
     }
-  }, [applyFirstPage]);
+  }, [applyFirstPage, paymentOrderId]);
 
   const handleLoadMore = useCallback(async () => {
     if (
@@ -335,7 +338,7 @@ export default function OrdersPaginated({
 
       if (controller.signal.aborted || generationRef.current !== generation) return;
 
-      setOrders((previous) => [...previous, ...data.orders]);
+      setOrders((previous) => appendOrders(previous, data.orders));
       setPageInfo(data.pageInfo);
     } catch {
       if (!controller.signal.aborted && generationRef.current === generation) {

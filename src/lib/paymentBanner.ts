@@ -17,6 +17,12 @@ export function resolvePaymentBanner(
   const order = orderId ? orders.find((item) => Number(item.databaseId) === orderId) : undefined;
   const status = String(order?.status ?? "").toUpperCase();
 
+  if (orderId && !order) return null;
+  if (status === "REFUNDED") return null;
+  if (status === "FAILED" || status === "CANCELLED") {
+    return { result: status === "FAILED" ? "failed" : "cancelled", polling: false };
+  }
+
   if (status === "PROCESSING" || status === "COMPLETED") {
     const waitingForCode = (order?.lineItems?.nodes ?? []).some(
       (item: any) =>

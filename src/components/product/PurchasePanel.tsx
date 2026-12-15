@@ -210,15 +210,15 @@ export default function PurchasePanel({
     stepperItems.push({
       id: "region",
       label: "ریجن و نسخه",
-      status: activeStep === "options" ? "active" : "done",
+      status: purchase.soleMethod || activeStep === "options" ? "active" : "done",
       onSelect: () => {
         if (activeStep !== "options" && showOptions) setStep("options");
       },
     });
   }
-  if (purchase.codeOnly) {
+  if (purchase.soleMethod) {
     if (!hasRegionStep) {
-      stepperItems.push({ id: "code", label: "انتخاب نسخه و خرید کد", status: "active" });
+      stepperItems.push({ id: purchase.soleMethod, label: purchase.soleMethod === "gift" ? "دریافت گیفت" : "انتخاب نسخه و خرید کد", status: "active" });
     }
   } else {
     stepIds.forEach((id, index) => {
@@ -233,7 +233,7 @@ export default function PurchasePanel({
   }
 
   const addedSignature = `${activeStep}|${selectedVariation?.databaseId ?? 0}|${purchase.deliveryType ?? ""}`;
-  const justAdded = (purchase.codeOnly || activeStep === "details") && addedKey === addedSignature;
+  const justAdded = (purchase.soleMethod || activeStep === "details") && addedKey === addedSignature;
 
   const submitAdd = () => {
     if (purchase.handleAddToCart()) setAddedKey(addedSignature);
@@ -241,8 +241,9 @@ export default function PurchasePanel({
 
   const formValid = purchase.isFormValid();
 
+  const soleMethodLabel = purchase.soleMethod === "gift" ? "افزودن گیفت به سبد خرید" : "افزودن کد به سبد خرید";
   const primaryLabel =
-    purchase.codeOnly ? (purchase.isAddingToCart ? "در حال پردازش..." : "افزودن به سبد خرید") :
+    purchase.soleMethod ? (purchase.isAddingToCart ? "در حال پردازش..." : soleMethodLabel) :
     activeStep === "options"
       ? "ادامه: انتخاب روش تحویل"
       : activeStep === "delivery"
@@ -254,7 +255,7 @@ export default function PurchasePanel({
       : "افزودن به سبد خرید";
 
   const primaryDisabled =
-    purchase.codeOnly ? (!formValid || purchase.isAddingToCart || purchase.isCartFull) :
+    purchase.soleMethod ? (!formValid || purchase.isAddingToCart || purchase.isCartFull) :
     activeStep === "options"
       ? !deliveryAvailable
       : activeStep === "delivery"
@@ -262,7 +263,7 @@ export default function PurchasePanel({
       : !formValid || purchase.isAddingToCart || purchase.isCartFull;
 
   const actionHint =
-    activeStep === "details" && !formValid && !purchase.isCartFull
+    (activeStep === "details" || purchase.soleMethod) && !formValid && !purchase.isCartFull
       ? purchase.deliveryType === "direct"
         ? "ایمیل و رمز عبور اکانت را کامل وارد کنید"
         : purchase.deliveryType === "gift"
@@ -280,7 +281,7 @@ export default function PurchasePanel({
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (primaryDisabled) return;
-    if (purchase.codeOnly) submitAdd();
+    if (purchase.soleMethod) submitAdd();
     else if (activeStep === "options") setStep("delivery");
     else if (activeStep === "delivery") setStep("details");
     else submitAdd();
@@ -348,7 +349,7 @@ export default function PurchasePanel({
         groupedAttributes={groupedAttributes}
         selectedAttrs={selectedAttrs}
         onAttributeSelect={handleAttrSelect}
-        deliveryOptions={stickyDeliveryOptions}
+        deliveryOptions={purchase.soleMethod ? stickyDeliveryOptions.filter(item => item.value === purchase.soleMethod) : stickyDeliveryOptions}
         selectedDelivery={purchase.deliveryType ?? ""}
         onDeliverySelect={(value) => purchase.setDeliveryType(value as DeliveryType)}
         price={purchase.currentPrice}
@@ -369,7 +370,7 @@ export default function PurchasePanel({
               key={activeStep}
               className="animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none"
             >
-              {(purchase.codeOnly ? showOptions : activeStep === "options") && (
+              {(purchase.soleMethod ? showOptions : activeStep === "options") && (
                 <div className="flex flex-col gap-4">
                   <VariationSelector
                     groupedAttributes={groupedAttributes}
@@ -377,17 +378,20 @@ export default function PurchasePanel({
                     onAttributeSelect={handleAttrSelect}
                     variations={variations}
                     regionInfo={regionInfo}
-                    deliveryType={purchase.codeOnly ? null : purchase.deliveryType}
+                    deliveryType={purchase.soleMethod ? null : purchase.deliveryType}
                   />
                   {!deliveryAvailable && <UnavailableNotice />}
                 </div>
               )}
 
-              {!purchase.codeOnly && activeStep === "delivery" &&
+              {!purchase.soleMethod && activeStep === "delivery" &&
                 (selectedVariation ? <DeliveryAndPrice step="delivery" purchase={purchase} /> : <UnavailableNotice />)}
 
-              {(purchase.codeOnly || activeStep === "details") && selectedVariation && (
-                <div className="flex flex-col gap-3">
+              {(purchase.soleMethod || activeStep === "details") && selectedVariation && (
+                <div className={purchase.soleMethod && showOptions ? "mt-4 flex flex-col gap-3" : "flex flex-col gap-3"}>
+                  {purchase.soleMethod === "gift" && (
+                    <p className="text-xs leading-6 text-brand-zard">برای دریافت گیفت باید ۳ روز از اضافه شدن به فهرست دوستان گذشته باشد.</p>
+                  )}
                   <DeliveryAndPrice step="details" purchase={purchase} />
                   <div className="flex items-center justify-between gap-3 border border-brand-surface_hover bg-brand-surface px-4 py-3">
                     <div className="flex min-w-0 flex-col gap-1">
@@ -412,7 +416,7 @@ export default function PurchasePanel({
           <PurchaseActions
             label={primaryLabel}
             disabled={primaryDisabled}
-            onBack={purchase.codeOnly ? undefined : goBack}
+            onBack={purchase.soleMethod ? undefined : goBack}
             burstKey={purchase.burstKey}
             hint={actionHint}
             notice={

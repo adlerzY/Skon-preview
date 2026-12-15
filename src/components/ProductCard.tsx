@@ -1,3 +1,4 @@
+import { selectSeoCategory } from "@/lib/seo/category";
 import Link from "next/link";
 import Image from "next/image";
 import { ProductNode } from "@/lib/graphql";
@@ -13,11 +14,11 @@ interface ProductCardProps {
 
 export default function ProductCard({ product, activeRegion }: ProductCardProps) {
   const categoryNodes = product.productCategories?.nodes ?? [];
-  const category = categoryNodes[0];
+  const category = selectSeoCategory(categoryNodes);
   const categorySlug = category?.slug || "uncategorized";
   const categoryName = category?.name || "بدون دسته";
   const categoryLogo = category?.image?.sourceUrl || category?.categoryImage?.sourceUrl;
-  const subCategories = categoryNodes.slice(1, 4);
+  const subCategories = categoryNodes.filter(node => node !== category && node.slug !== "home" && node.slug !== "uncategorized").slice(0, 3);
 
   const currentMinPrice = product.parsedPrice;
   const regularMinPrice = product.parsedRegularPrice != null ? Number(product.parsedRegularPrice) : null;

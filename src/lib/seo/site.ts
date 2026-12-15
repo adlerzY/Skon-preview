@@ -9,12 +9,7 @@ export const DEFAULT_OG_DESCRIPTION = "خرید بازی، گیفت‌کارت �
 export const DEFAULT_OG_IMAGE = "/images/og-default.jpg";
 export const SEO_REGION = "eu";
 
-export function selectSeoCategory<T extends { slug?: string | null }>(
-  categories?: readonly T[] | null
-): T | undefined {
-  if (!categories?.length) return undefined;
-  return categories.find((category) => category.slug && !["uncategorized", "home"].includes(category.slug)) || categories[0];
-}
+export { selectSeoCategory } from "./category";
 
 export const viewport: Viewport = {
   width: "device-width",

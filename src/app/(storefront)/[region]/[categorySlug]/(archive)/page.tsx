@@ -30,14 +30,14 @@ async function CategoryProductGroups({
   region,
   category,
   productsPromise,
-  heroTabs,
+  heroTabsPromise,
 }: {
   region: string;
   category: any;
   productsPromise: Promise<any[]>;
-  heroTabs: HeroTabItem[];
+  heroTabsPromise: Promise<HeroTabItem[]>;
 }) {
-  const allProducts = await productsPromise;
+  const [allProducts, heroTabs] = await Promise.all([productsPromise, heroTabsPromise]);
   const subcategories = category.children?.nodes ?? [];
 
   const groupedMap = new Map<string, any[]>();
@@ -213,10 +213,7 @@ export default async function CategoryArchivePage({
   const heroTabsPromise = getCategoryHeroTabs(categorySlug);
   const productsPromise = getCategoryProducts(categorySlug, region);
 
-  const [category, heroTabs] = await Promise.all([
-    categoryPromise,
-    heroTabsPromise,
-  ]);
+  const category = await categoryPromise;
 
   if (!category) notFound();
 
@@ -294,7 +291,7 @@ export default async function CategoryArchivePage({
           region={region}
           category={category}
           productsPromise={productsPromise}
-          heroTabs={heroTabs}
+          heroTabsPromise={heroTabsPromise}
         />
       </Suspense>
 

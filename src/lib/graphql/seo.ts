@@ -2,11 +2,6 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { fetchGraphQL } from "./client";
 
-export interface SeoProductIndexItem {
-  slug: string;
-  categories: Array<{ slug: string; name: string }>;
-}
-
 export interface SeoProductCategoryIndexItem {
   slug: string;
   name: string;
@@ -27,6 +22,7 @@ export interface SeoBlogPostIndexItem {
 }
 
 export interface SeoProductIndexItem {
+  offeredRegions?: string[];
   slug: string;
   modified?: string | null;
   image?: string | null;
@@ -38,71 +34,66 @@ async function loadProductIndex() {
   let after: string | null = null;
   let page = 0;
 
-  do {
-    const data = await fetchGraphQL(
-      `
-        query GetSeoProductIndex($after: String) {
-          products(first: 100, after: $after, where: { status: "PUBLISH" }) {
-            pageInfo { hasNextPage endCursor }
-            nodes {
-              slug
-              modified
-              image { sourceUrl(size: LARGE) }
-              ... on Product {
-                productCategories(first: 20) {
-                  nodes { slug name }
-                }
-              }
-              ... on SimpleProduct {
-                productCategories(first: 20) {
-                  nodes { slug name }
-                }
-              }
-              ... on VariableProduct {
-                productCategories(first: 20) {
-                  nodes { slug name }
-                }
-              }
-              ... on ExternalProduct {
-                productCategories(first: 20) {
-                  nodes { slug name }
-                }
-              }
-              ... on GroupProduct {
-                productCategories(first: 20) {
-                  nodes { slug name }
-                }
-              }
-            }
+  let legacy = false;
+  const cursors = new Set<string>();
+  const query = (cursor: string | null, useCards: boolean) => fetchGraphQL(
+    `query GetSeoProductIndex($after: String) {
+      products(first: ${useCards ? 24 : 100}, after: $after, where: { status: "PUBLISH", orderby: { field: DATE, order: DESC } }) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          slug
+          ${useCards ? "" : "modified"}
+          image { sourceUrl(size: LARGE) }
+          productCategories(first: 10) { nodes { slug name } }
+          ... on VariableProduct {
+            ${useCards ? "variationCards { regionSlug }" : "btlOfferedRegions"}
           }
         }
-      `,
-      { after },
-      ["seo-sitemap-products"],
-      "force-cache"
-    );
+      }
+    }`,
+    { after: cursor }, [], "no-store"
+  );
 
-    if (!data) break;
+  do {
+    let data = await query(after, legacy);
+    // Older schemas may lack both the lightweight region field and modified.
+    // Retry an empty first page too, but never mix cursors from different orderings.
+    const nodes = data?.products?.nodes;
+    if (!legacy && (!Array.isArray(nodes) || (!after && nodes.length === 0)
+      || nodes.some((node: any) => node?.btlOfferedRegions === null || !Array.isArray(node?.productCategories?.nodes)))) {
+      legacy = true;
+      data = await query(after, true);
+    }
+    if (!Array.isArray(data?.products?.nodes)) throw new Error("sitemap_products_unavailable");
 
     for (const product of data.products?.nodes ?? []) {
-      if (typeof product?.slug !== "string" || !product.slug) continue;
+      if (typeof product?.slug !== "string" || !product.slug || !Array.isArray(product.productCategories?.nodes)) {
+        throw new Error("sitemap_product_incomplete");
+      }
+      if (product.btlOfferedRegions === null || product.variationCards === null) throw new Error("sitemap_regions_unavailable");
       const categories = (product.productCategories?.nodes ?? [])
         .filter((category: any) => typeof category?.slug === "string" && category.slug)
         .map((category: any) => ({ slug: category.slug, name: category.name || category.slug }));
       if (categories.length === 0) continue;
       items.push({
         slug: product.slug,
+        offeredRegions: legacy
+          ? product.variationCards?.map((card: { regionSlug?: string }) => card.regionSlug)
+          : product.btlOfferedRegions,
         modified: product.modified ?? null,
         image: product.image?.sourceUrl ?? null,
         categories,
       });
     }
 
-    const pageInfo = data.products?.pageInfo;
-    if (!pageInfo?.hasNextPage || !pageInfo.endCursor) break;
+    const pageInfo = data.products.pageInfo;
+    if (!pageInfo?.hasNextPage) break;
+    if (!pageInfo.endCursor || cursors.has(pageInfo.endCursor) || ++page >= (legacy ? 417 : 100)) {
+      throw new Error("sitemap_products_incomplete");
+    }
     after = pageInfo.endCursor;
-    page += 1;
-  } while (page < 100);
+    cursors.add(pageInfo.endCursor);
+  } while (true);
 
   return items;
 }
@@ -124,10 +115,10 @@ async function loadProductCategoryIndex() {
       `,
       { after },
       ["seo-sitemap-categories"],
-      "force-cache"
+      "no-store"
     );
 
-    if (!data) break;
+    if (!Array.isArray(data?.productCategories?.nodes)) throw new Error("sitemap_productCategories_unavailable");
 
     for (const category of data.productCategories?.nodes ?? []) {
       if (typeof category?.slug !== "string" || !category.slug || ["home", "uncategorized"].includes(category.slug)) continue;
@@ -160,10 +151,10 @@ async function loadBlogCategoryIndex() {
       `,
       { after },
       ["seo-sitemap-blog-categories"],
-      "force-cache"
+      "no-store"
     );
 
-    if (!data) break;
+    if (!Array.isArray(data?.categories?.nodes)) throw new Error("sitemap_categories_unavailable");
 
     for (const category of data.categories?.nodes ?? []) {
       if (typeof category?.slug !== "string" || !category.slug || category.slug === "uncategorized") continue;
@@ -207,10 +198,10 @@ async function loadBlogPostIndex() {
       `,
       { after },
       ["seo-sitemap-posts"],
-      "force-cache"
+      "no-store"
     );
 
-    if (!data) break;
+    if (!Array.isArray(data?.posts?.nodes)) throw new Error("sitemap_posts_unavailable");
 
     for (const post of data.posts?.nodes ?? []) {
       if (typeof post?.slug !== "string" || !post.slug) continue;
@@ -239,18 +230,21 @@ async function loadBlogPostIndex() {
 export async function getSeoSitemapData() {
   const cached = unstable_cache(
     async () => {
-      const products = await loadProductIndex();
-      const productCategories = await loadProductCategoryIndex();
-      const blogCategories = await loadBlogCategoryIndex();
-      const blogPosts = await loadBlogPostIndex();
+      // Only the complete index is cached. Refresh independent sections concurrently.
+      const [products, productCategories, blogCategories, blogPosts] = await Promise.all([
+        loadProductIndex(), loadProductCategoryIndex(), loadBlogCategoryIndex(), loadBlogPostIndex(),
+      ]);
 
+      if (!products.length && productCategories.some(category => (category.count ?? 0) > 0)) {
+        throw new Error("sitemap_products_missing_from_catalog");
+      }
       if (products.length === 0 && productCategories.length === 0 && blogPosts.length === 0) {
         throw new Error("sitemap_data_unavailable");
       }
 
       return { products, productCategories, blogCategories, blogPosts };
     },
-    ["seo-sitemap-data"],
+    ["seo-sitemap-data-v3"],
     { tags: ["seo-sitemap"], revalidate: 1800 }
   );
 

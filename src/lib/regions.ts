@@ -64,3 +64,10 @@ export function regionsMatch(a?: string | null, b?: string | null): boolean {
 export function isKnownRegion(value?: string | null): value is string {
   return !!value && KNOWN_REGIONS.includes(value.toLowerCase());
 }
+
+// A temporary stock-out must not move an indexed product to another URL.
+export function productSeoRegion(slugs?: readonly (string | null | undefined)[] | null): string {
+  const regions = new Set((slugs ?? []).map(normalizeRegionToken));
+  return regions.has(DEFAULT_REGION) ? DEFAULT_REGION :
+    KNOWN_REGIONS.find(slug => regions.has(slug)) ?? DEFAULT_REGION;
+}

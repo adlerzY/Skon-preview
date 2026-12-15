@@ -111,3 +111,16 @@ export function mergeOrderStatus<T extends StatusPatch>(order: T, patch: StatusP
     },
   };
 }
+
+// Paginated responses can include an older order already pinned after payment.
+export function appendOrders<T extends { databaseId: number }>(existing: T[], incoming: T[]): T[] {
+  const ids = new Set(existing.map(order => order.databaseId));
+  return existing.concat(incoming.filter(order => !ids.has(order.databaseId)));
+}
+
+// Give a returned order the first four fast reads and every other slot afterwards.
+export function nextPollId(ids: number[], returnedId: number | undefined, turn: number) {
+  if (ids.length < 2 || ids[0] !== returnedId) return ids[turn % ids.length];
+  if (turn < 4 || turn % 2 === 1) return ids[0];
+  return ids[1 + ((turn - 4) / 2) % (ids.length - 1)];
+}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import ProductGrid from "@/components/ProductGrid";
-import { getCategoryProducts } from "@/lib/graphql";
+import { getRelatedProducts } from "@/lib/graphql";
 
 export default async function RelatedProducts({
   region,
@@ -13,8 +13,7 @@ export default async function RelatedProducts({
   categoryName: string;
   excludeSlug: string;
 }) {
-  const products = await getCategoryProducts(categorySlug, region);
-  const related = products.filter((product) => product.slug !== excludeSlug).slice(0, 5);
+  const related = await getRelatedProducts(categorySlug, region, excludeSlug);
 
   if (related.length === 0) return null;
 

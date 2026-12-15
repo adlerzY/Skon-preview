@@ -1,6 +1,7 @@
 
 "use client";
 
+import { selectSeoCategory } from "@/lib/seo/category";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -60,7 +61,7 @@ export default function HeaderSearch() {
 
   const handleResultHover = useCallback(
     (prod: (typeof searchResults)[number]) => {
-      const categorySlug = prod.productCategories?.nodes?.[0]?.slug || "uncategorized";
+      const categorySlug = selectSeoCategory(prod.productCategories?.nodes)?.slug || "uncategorized";
       router.prefetch(`/${activeRegion}/${categorySlug}/${prod.slug}`);
     },
     [activeRegion, router]

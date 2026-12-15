@@ -31,16 +31,18 @@ export function isDeliveryAttr(name: string, values: string[]): boolean {
     return true;
   }
 
-  return values.some((value) => {
-    const token = normalizeAttributeText(value);
-    return (
-      token.includes("گیفت") ||
-      token.includes("مستقیم") ||
-      token.includes("کد") ||
-      token.includes("gift") ||
-      token.includes("direct")
-    );
-  });
+  // Edition names like "Gift Card" remain selectable.
+  return values.length > 0 && values.every(value =>
+    /^(gift|code|direct|گیفت|کد|مستقیم)$/.test(normalizeAttributeText(value.trim()))
+  );
+}
+
+export function singleDelivery(card: VariationCard | null): "gift" | "code" | null {
+  if (!card || card.parsedPrice != null) return null;
+  const gift = typeof card.parsedGiftPrice === "number";
+  const code = isCodeViable(card);
+  if (gift === code) return null;
+  return gift ? "gift" : "code";
 }
 
 export function isCodeViable(variation: VariationCard): boolean {

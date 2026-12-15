@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { singleDelivery } from "./variationMatcher";
 import { usePathname } from "next/navigation";
 import { useCart } from "@/context/CartContext";
 import { useToast } from "@/context/ToastContext";
@@ -113,12 +114,12 @@ export function useProductDelivery({
   const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
 
-  const codeOnly = Boolean(selectedVariation && isDeliveryAvailable(selectedVariation, "code") &&
-    !isDeliveryAvailable(selectedVariation, "gift") && !isDeliveryAvailable(selectedVariation, "direct"));
-  const deliveryType: DeliveryType | null =
-    codeOnly ? "code" : selectedVariation && chosenDelivery && isDeliveryAvailable(selectedVariation, chosenDelivery)
+  const soleMethod = singleDelivery(selectedVariation);
+  const deliveryType: DeliveryType | null = soleMethod ?? (
+    selectedVariation && chosenDelivery && isDeliveryAvailable(selectedVariation, chosenDelivery)
       ? chosenDelivery
-      : null;
+      : null
+  );
 
   useEffect(() => {
     if (chosenDelivery && !(selectedVariation && isDeliveryAvailable(selectedVariation, chosenDelivery))) {
@@ -236,7 +237,7 @@ export function useProductDelivery({
   ]);
 
   return {
-    codeOnly,
+    soleMethod,
     deliveryType,
     setDeliveryType,
     email,

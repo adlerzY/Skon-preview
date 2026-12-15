@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getSeoSitemapData } from "@/lib/graphql";
+import { productSeoRegion } from "@/lib/regions";
 import { absoluteUrl, SEO_REGION, selectSeoCategory } from "@/lib/seo/site";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ function latest(dates: Array<Date | undefined>): Date | undefined {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const data = await getSeoSitemapData().catch(() => null);
+  const data = await getSeoSitemapData();
 
   const latestProduct = latest((data?.products ?? []).map((product) => toDate(product.modified)));
   const latestPost = latest((data?.blogPosts ?? []).map((post) => toDate(post.modified ?? post.date)));
@@ -28,9 +29,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl(`/${SEO_REGION}`), lastModified: latest([latestProduct, latestPost]) },
     { url: absoluteUrl(`/${SEO_REGION}/blog`), lastModified: latestPost },
     { url: absoluteUrl(`/${SEO_REGION}/support`) },
+    { url: absoluteUrl(`/${SEO_REGION}/about`) },
+    { url: absoluteUrl(`/${SEO_REGION}/terms`) },
   ];
-
-  if (!data) return entries;
 
   for (const category of data.productCategories) {
     entries.push({ url: absoluteUrl(`/${SEO_REGION}/${category.slug}`) });
@@ -40,7 +41,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const categorySlug = selectSeoCategory(product.categories)?.slug;
     if (!categorySlug) continue;
     entries.push({
-      url: absoluteUrl(`/${SEO_REGION}/${categorySlug}/${product.slug}`),
+      url: absoluteUrl(`/${productSeoRegion(product.offeredRegions)}/${categorySlug}/${product.slug}`),
       lastModified: toDate(product.modified),
       ...(product.image ? { images: [absoluteUrl(product.image)] } : {}),
     });

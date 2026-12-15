@@ -1,7 +1,7 @@
 import Image from "next/image";
 
 const GRID_SIZES =
-  "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw";
+  "(max-width: 767px) calc(50vw - 32px), (max-width: 1023px) calc(33.34vw - 29px), (max-width: 1279px) calc(25vw - 27px), (max-width: 1599px) calc(20vw - 25px), 295px";
 
 export default function ProductCardImage({ src, alt }: { src: string; alt: string }) {
   return (
@@ -10,7 +10,7 @@ export default function ProductCardImage({ src, alt }: { src: string; alt: strin
       alt={alt}
       fill
       sizes={GRID_SIZES}
-      quality={90}
+      quality={82}
       className="rounded-none object-cover brightness-[0.99] group-hover:brightness-110 transition-[filter] duration-200"
     />
   );

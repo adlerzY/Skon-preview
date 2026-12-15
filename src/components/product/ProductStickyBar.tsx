@@ -118,7 +118,9 @@ export default function ProductStickyBar({
             );
           })}
 
-          {deliveryOptions && deliveryOptions.length > 0 && (
+          {deliveryOptions?.length === 1 && selectedDelivery ? (
+            <span className="shrink-0 text-xs font-bold text-brand-zard">{deliveryOptions[0].label}</span>
+          ) : deliveryOptions && deliveryOptions.length > 0 && (
             <select
               value={selectedDelivery ?? ""}
               onChange={(e) => onDeliverySelect?.(e.target.value)}

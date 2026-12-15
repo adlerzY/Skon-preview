@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { fetchGraphQL } from "@/lib/graphql";
-import { CUSTOMER_ORDERS_QUERY } from "@/lib/graphql/auth";
+import { customerOrders } from "@/lib/graphql/customerOrders";
 import { AUTH_TOKEN_COOKIE, SESSION_ID_COOKIE } from "@/lib/auth/constants";
-import { keepVisibleOrder } from "@/lib/orderVisibility";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { getJwtDatabaseId } from "@/lib/auth/jwt";
 
-const ALL_STATUSES = ["PENDING", "PROCESSING", "ON_HOLD", "COMPLETED", "CANCELLED", "REFUNDED", "FAILED"];
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
 export async function GET(request: NextRequest) {
@@ -48,21 +46,14 @@ export async function GET(request: NextRequest) {
 
   const after = request.nextUrl.searchParams.get("after") || undefined;
   const statusParam = request.nextUrl.searchParams.get("status") || "ALL";
-  const statuses = ALL_STATUSES.includes(statusParam) ? [statusParam] : ALL_STATUSES;
+  const returnedId = Number(request.nextUrl.searchParams.get("returnedId"));
   const search = (request.nextUrl.searchParams.get("search") || "").trim().slice(0, 20) || undefined;
 
-  const data = await fetchGraphQL(CUSTOMER_ORDERS_QUERY, { after, statuses, search }, [], "no-store", token);
+  const data = await customerOrders(token, returnedId, { after, status: statusParam, search });
 
-  if (!data?.myOrders) {
+  if (!data) {
     return NextResponse.json({ error: "دریافت سفارش‌ها انجام نشد" }, { status: 502, headers: NO_STORE });
   }
 
-  return NextResponse.json(
-    {
-      orders: (data.myOrders.nodes ?? []).filter(keepVisibleOrder),
-      pageInfo: data.myOrders.pageInfo ?? { hasNextPage: false, endCursor: null },
-      downloadableItems: data.customer?.downloadableItems?.nodes ?? [],
-    },
-    { headers: NO_STORE }
-  );
+  return NextResponse.json(data, { headers: NO_STORE });
 }

@@ -22,10 +22,16 @@ const AUTOPLAY_MS = 5000;
 export default function CategoryHero({ banners, heading }: Props) {
   const total = banners?.length ?? 0;
 
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [index, setActiveIndex] = useState(0);
+  const activeIndex = index < total ? index : 0;
   const [isPlaying, setIsPlaying] = useState(true);
-  const [mountedCount, setMountedCount] = useState(1);
-  const renderCount = Math.max(mountedCount, activeIndex + 1);
+  const [loaded, setLoaded] = useState<Set<string>>(() => new Set());
+  const [warmIndex, setWarmIndex] = useState<number | null>(null);
+  const currentSrc = banners?.[activeIndex]?.imageUrl || "/images/bi-aksi.webp";
+  const ready = loaded.has(currentSrc);
+  const markLoaded = (src: string) => {
+    setLoaded(previous => previous.has(src) ? previous : new Set(previous).add(src));
+  };
 
   const handleNext = useCallback(() => {
     setActiveIndex((prev) => (prev + 1) % total);
@@ -35,17 +41,22 @@ export default function CategoryHero({ banners, heading }: Props) {
     setActiveIndex((prev) => (prev - 1 + total) % total);
   }, [total]);
 
+  // Don't compete with the visible slide during initial loading.
   useEffect(() => {
-    setMountedCount((current) => Math.min(total, Math.max(current, activeIndex + 2)));
-  }, [activeIndex, total]);
+    if (total < 2 || !isPlaying || !ready) return;
+    const timer = window.setTimeout(() => {
+      if (document.visibilityState === "visible") setWarmIndex((activeIndex + 1) % total);
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [activeIndex, currentSrc, isPlaying, ready, total]);
 
   useEffect(() => {
-    if (total <= 1 || !isPlaying) return;
+    if (total <= 1 || !isPlaying || !ready) return;
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") handleNext();
     }, AUTOPLAY_MS);
     return () => clearInterval(interval);
-  }, [isPlaying, total, handleNext]);
+  }, [isPlaying, total, handleNext, ready, currentSrc]);
 
   if (!banners || total === 0) {
     return heading ? <div className="sr-only"><h1>{heading}</h1></div> : null;
@@ -57,7 +68,7 @@ export default function CategoryHero({ banners, heading }: Props) {
     <div dir="rtl" className="w-full max-w-[1600px] mx-auto font-sans group md:px-0">
       <section className="relative w-full h-[350px] md:h-[350px] mt-1 bg-brand-bg overflow-hidden">
         <div className="absolute inset-0 bg-[#111215]">
-          {banners.slice(0, renderCount).map((banner, index) => (
+          {banners.map((banner, index) => index === activeIndex || index === warmIndex || loaded.has(banner.imageUrl || "/images/bi-aksi.webp") ? (
             <div
               key={index}
               className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
@@ -68,14 +79,16 @@ export default function CategoryHero({ banners, heading }: Props) {
                 src={banner.imageUrl || "/images/bi-aksi.webp"}
                 alt={banner.subtitle}
                 fill
-                preload={index === 0}
+                preload={index === 0 && activeIndex === 0}
+                onLoad={() => markLoaded(banner.imageUrl || "/images/bi-aksi.webp")}
+                onError={() => markLoaded(banner.imageUrl || "/images/bi-aksi.webp")}
                 loading={index === 0 ? undefined : "lazy"}
                 quality={80}
-                sizes="(max-width: 1600px) 100vw, 1600px"
+                sizes="(max-width: 1600px) calc(100vw - 48px), 1552px"
                 className="object-cover object-left md:object-center"
               />
             </div>
-          ))}
+          ) : null)}
           <div aria-hidden="true" className="absolute inset-0 z-20 bg-black/20 md:hidden" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#111215] via-transparent to-transparent opacity-90 block lg:hidden z-20"></div>
           <div className="absolute inset-0 bg-gradient-to-l from-[#111215] via-[#111215]/80 to-transparent w-full z-20 hidden md:block lg:hidden"></div>

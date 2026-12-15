@@ -1,6 +1,6 @@
 import "server-only";
 import { parsePrice } from "./client";
-import { ProductNode, VariationCard } from "./types";
+import type { ProductNode, VariationCard } from "./types";
 import { regionsMatch } from "../regions";
 
 interface HtmlSanitizer {

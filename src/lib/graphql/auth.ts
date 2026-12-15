@@ -23,11 +23,7 @@ export const WRITE_REVIEW_MUTATION = `
   }
 `;
 
-export const CUSTOMER_ORDERS_QUERY = `
-  query GetCustomerOrders($after: String, $statuses: [String], $search: String) {
-    myOrders(first: 10, after: $after, statuses: $statuses, search: $search) {
-      pageInfo { hasNextPage endCursor }
-      nodes {
+const CUSTOMER_ORDER_FIELDS = `
         id databaseId orderNumber status date cancelledAt total
         paymentState fulfillmentSummary retryMode payDeadline
         lineItems {
@@ -43,6 +39,20 @@ export const CUSTOMER_ORDERS_QUERY = `
             metaData { key value }
           }
         }
+`;
+
+export const RETURNED_ORDER_QUERY = `
+  query ReturnedOrder($orderId: Int!) {
+    myOrderStatus(orderId: $orderId) { ${CUSTOMER_ORDER_FIELDS} }
+  }
+`;
+
+export const CUSTOMER_ORDERS_QUERY = `
+  query GetCustomerOrders($after: String, $statuses: [String], $search: String) {
+    myOrders(first: 10, after: $after, statuses: $statuses, search: $search) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        ${CUSTOMER_ORDER_FIELDS}
       }
     }
     customer {

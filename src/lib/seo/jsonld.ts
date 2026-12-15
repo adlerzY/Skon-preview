@@ -86,18 +86,17 @@ export function productSchema(product: ProductNode, canonicalPath: string, categ
     ...(product.galleryImages?.nodes ?? []).map((item) => item.sourceUrl),
   ]
     .filter((value, index, values): value is string => Boolean(value) && values.indexOf(value) === index)
-    .slice(0, 8);
+    .slice(0, 8)
+    .map(image => absoluteUrl(image));
   const description = stripHtml(product.shortDescription || product.description || product.name);
-  const validUntil = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
   const offers =
-    typeof product.parsedPrice === "number"
+    typeof product.parsedPrice === "number" && Number.isFinite(product.parsedPrice) && product.parsedPrice >= 0
       ? {
           "@type": "Offer",
           url,
           priceCurrency: "IRR",
           price: tomanToIrr(product.parsedPrice),
-          priceValidUntil: validUntil,
           itemCondition: "https://schema.org/NewCondition",
           availability:
             product.isAvailableInRegion === false

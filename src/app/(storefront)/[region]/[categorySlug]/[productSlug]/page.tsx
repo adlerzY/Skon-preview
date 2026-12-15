@@ -8,8 +8,6 @@ import ProductBodySection from "@/components/product/ProductBodySection";
 import { ProductBodySkeleton } from "@/components/product/ProductSkeletons";
 import ProductReviewsSection from "@/components/ProductReviewsSection";
 import Breadcrumbs from "@/components/seo/Breadcrumbs";
-import JsonLd from "@/components/seo/JsonLd";
-import { breadcrumbSchema } from "@/lib/seo/jsonld";
 import RelatedProducts from "@/components/product/RelatedProducts";
 import { makeMetadata, SEO_REGION, stripHtml, selectSeoCategory } from "@/lib/seo/site";
 
@@ -50,16 +48,17 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
   const primaryCategory = selectSeoCategory(product.productCategories?.nodes);
   const canonicalCategory = primaryCategory?.slug || categorySlug;
-  const price = pricing?.parsedPrice;
+  const seoRegion = pricing?.seoRegion ?? SEO_REGION;
+  const price = pricing?.isAvailableInRegion ? pricing.parsedPrice : null;
   const priceText = typeof price === "number" && price > 0 ? ` قیمت از ${price.toLocaleString("fa-IR")} تومان.` : "";
   const summary = stripHtml(product.shortDescription).slice(0, 100);
 
   return makeMetadata({
     title: `خرید ${product.name}`,
     description: `خرید ${product.name} با تحویل سریع و پشتیبانی هر روز هفته.${priceText} ${summary}`.trim(),
-    path: region === SEO_REGION ? `/${SEO_REGION}/${canonicalCategory}/${product.slug}` : undefined,
+    path: `/${seoRegion}/${canonicalCategory}/${product.slug}`,
     image: product.imageLarge?.sourceUrl || product.image?.sourceUrl,
-    noIndex: region !== SEO_REGION,
+    noIndex: region !== seoRegion || !pricing,
   });
 }
 
@@ -80,28 +79,18 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
   const canonicalCategorySlug = primaryCategory?.slug || categorySlug;
   const canonicalPath = `/${region}/${canonicalCategorySlug}/${product.slug}`;
   const categoryName = primaryCategory?.name || canonicalCategorySlug;
-  const isSeoRegion = region === SEO_REGION;
 
   return (
     <main className="mx-auto w-full max-w-[1600px] px-6 pt-2 pb-4">
-      {isSeoRegion && (
-        <>
-          <JsonLd
-            data={breadcrumbSchema([
-              { name: "فروشگاه", url: `/${SEO_REGION}` },
-              { name: categoryName, url: `/${SEO_REGION}/${canonicalCategorySlug}` },
-              { name: product.name, url: canonicalPath },
-            ])}
-          />
-          <Suspense fallback={null}>
-            <ProductJsonLd
-              product={product}
-              pricingPromise={pricingPromise}
-              canonicalPath={canonicalPath}
-            />
-          </Suspense>
-        </>
-      )}
+      <Suspense fallback={null}>
+        <ProductJsonLd
+          product={product}
+          pricingPromise={pricingPromise}
+          region={region}
+          categorySlug={canonicalCategorySlug}
+          canonicalPath={canonicalPath}
+        />
+      </Suspense>
 
       <Breadcrumbs
         className="mb-3"

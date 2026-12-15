@@ -1,10 +1,11 @@
+import { selectSeoCategory } from "@/lib/seo/category";
 import Image from "next/image";
 import Link from "next/link";
 import type { ProductNode } from "@/lib/graphql/types";
 import { DEFAULT_REGION } from "@/lib/regions";
 
 export default function MiniSearchCard({ product, activeRegion }: { product: ProductNode; activeRegion?: string }) {
-  const category = product.productCategories?.nodes?.[0];
+  const category = selectSeoCategory(product.productCategories?.nodes);
   const categoryName = category?.name || "دسته‌بندی نامشخص";
   const categorySlug = category?.slug || "uncategorized";
   const region = activeRegion || DEFAULT_REGION;

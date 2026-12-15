@@ -1,5 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
+import { productSeoRegion } from "@/lib/regions";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { fetchGraphQL } from "./client";
@@ -29,6 +30,7 @@ export type ProductHeroData = Pick<
 >;
 
 export interface ProductPricing {
+  seoRegion: string;
   price?: string;
   regularPrice?: string;
   salePrice?: string;
@@ -200,7 +202,7 @@ async function loadPricing(slug: string, region: string): Promise<ProductPricing
       if (data === null) throw new Error(`دریافت قیمت محصول «${slug}» با خطا مواجه شد`);
       return data.product ?? null;
     },
-    ["product-detail-pricing-all-regions-v1", slug],
+    ["product-detail-pricing-all-regions-v2", slug],
     { tags: pricingTags(slug), revalidate: PRICING_TTL_SECONDS }
   );
 
@@ -209,6 +211,7 @@ async function loadPricing(slug: string, region: string): Promise<ProductPricing
   const formatted = formatProducts([product], false, region)[0];
   if (!formatted) return null;
   return {
+    seoRegion: productSeoRegion(formatted.variationCards?.map(card => card.regionSlug)),
     price: formatted.price,
     regularPrice: formatted.regularPrice,
     salePrice: formatted.salePrice,
