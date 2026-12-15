@@ -88,14 +88,9 @@ export default function CategoryHero({ banners, heading }: Props) {
                 className="object-cover object-left md:object-center"
               />
             </div>
-<<<<<<< HEAD
           ) : null)}
-          <div aria-hidden="true" className="absolute inset-0 z-20 bg-black/20 md:hidden" />
-=======
-          ))}
           <div aria-hidden="true" className="absolute inset-0 z-20 bg-black/25 md:hidden" />
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.65)_0%,rgba(0,0,0,0.4)_40%,transparent_78%)] md:hidden" />
->>>>>>> 1c605c408a045d4581906b5edd73eb9280d424fa
           <div className="absolute inset-0 bg-gradient-to-t from-[#111215] via-transparent to-transparent opacity-90 block lg:hidden z-20"></div>
           <div className="absolute inset-0 bg-gradient-to-l from-[#111215] via-[#111215]/80 to-transparent w-full z-20 hidden md:block lg:hidden"></div>
         </div>
