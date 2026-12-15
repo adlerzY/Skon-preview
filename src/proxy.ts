@@ -532,9 +532,9 @@ async function proxyInner(request: NextRequest) {
 export async function proxy(request: NextRequest) {
   if (process.env.APP_ENV === "staging" || process.env.VERCEL === "1") {
     const path = request.nextUrl.pathname;
-    const readApis = new Set(["/api/search", "/api/header", "/api/blog/posts", "/api/reviews/list", "/api/health"]);
+    const readApis = new Set(["/api/search", "/api/header/games", "/api/header/navigation", "/api/blog/posts", "/api/reviews/list", "/api/health"]);
     if (!["GET", "HEAD"].includes(request.method) ||
-        (path.startsWith("/api/") && !readApis.has(path)) ||
+        ((path === "/api" || path.startsWith("/api/")) && !readApis.has(path)) ||
         /^\/(?:[^/]+\/)?(?:cart|checkout|my-account|admin|admin-login|login|register)(?:\/|$)/i.test(path)) {
       return new NextResponse("Staging is read-only", { status: 403, headers: { "X-Robots-Tag": "noindex, nofollow" } });
     }
@@ -559,5 +559,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/|.*\\..*).*)"],
+  matcher: ["/api/:path*", "/((?!_next/|.*\\..*).*)"],
 };
