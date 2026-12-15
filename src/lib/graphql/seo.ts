@@ -42,9 +42,9 @@ async function loadProductIndex() {
         pageInfo { hasNextPage endCursor }
         nodes {
           slug
-          ${useCards ? "" : "modified"}
+          ${useCards ? "" : "... on ContentNode { modified }"}
           image { sourceUrl(size: LARGE) }
-          productCategories(first: 10) { nodes { slug name } }
+          ... on Product { productCategories(first: 10) { nodes { slug name } } }
           ... on VariableProduct {
             ${useCards ? "variationCards { regionSlug }" : "btlOfferedRegions"}
           }
@@ -62,7 +62,11 @@ async function loadProductIndex() {
     if (!legacy && (!Array.isArray(nodes) || (!after && nodes.length === 0)
       || nodes.some((node: any) => node?.btlOfferedRegions === null || !Array.isArray(node?.productCategories?.nodes)))) {
       legacy = true;
-      data = await query(after, true);
+      items.length = 0;
+      cursors.clear();
+      after = null;
+      page = 0;
+      data = await query(null, true);
     }
     if (!Array.isArray(data?.products?.nodes)) throw new Error("sitemap_products_unavailable");
 
@@ -244,7 +248,7 @@ export async function getSeoSitemapData() {
 
       return { products, productCategories, blogCategories, blogPosts };
     },
-    ["seo-sitemap-data-v3"],
+    ["seo-sitemap-data-v4"],
     { tags: ["seo-sitemap"], revalidate: 1800 }
   );
 
