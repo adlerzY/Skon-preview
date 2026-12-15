@@ -17,10 +17,16 @@ import MissingCredentialsForm from "@/components/cart/MissingCredentialsForm";
 import OrdersTable from "@/components/account/OrdersTable";
 import { useToast } from "@/context/ToastContext";
 import PaymentGatewayBadge from "@/components/cart/PaymentGatewayBadge";
+import SandboxCheckout from "@/app/sandbox-checkout/sandbox-checkout";
 
 import { payableItems, reviewCart } from "@/lib/cartReview";
 
 export default function CartPage() {
+  const { isStaging } = useCart();
+  return isStaging ? <SandboxCheckout /> : <ProductionCart />;
+}
+
+function ProductionCart() {
   const { cart, removeFromCart, updateQuantity, removePurchased, updateItemSnapshot, updateCredentials, totalQuantity } = useCart();
   const { showToast } = useToast();
   const searchParams = useSearchParams();

@@ -104,7 +104,7 @@ export function useProductDelivery({
 }: UseProductDeliveryArgs) {
   const pathname = usePathname();
   const productPath = pathname.replace(/^\/[a-z]{2}\//, () => `/${region}/`);
-  const { addToCart, isCartFull } = useCart();
+  const { addToCart, isCartFull, isStaging } = useCart();
   const { showToast } = useToast();
 
   const [chosenDelivery, setDeliveryType] = useState<DeliveryType | null>(null);
@@ -162,11 +162,12 @@ export function useProductDelivery({
 
   const isFormValid = useCallback((): boolean => {
     if (!deliveryType) return false;
+    if (isStaging) return true;
     if (deliveryType === "direct") return EMAIL_REGEX.test(email.trim()) && password.trim().length > 0;
     if (deliveryType === "gift") return BATTLETAG_REGEX.test(battleTag.trim());
     if (deliveryType === "code") return true;
     return false;
-  }, [deliveryType, email, password, battleTag]);
+  }, [deliveryType, email, password, battleTag, isStaging]);
 
   const handleAddToCart = useCallback((): boolean => {
     if (!isFormValid() || !deliveryType || !selectedVariation || currentPrice === null) return false;
@@ -202,7 +203,7 @@ export function useProductDelivery({
           ? selectedVariation.codeStockCount
           : undefined,
       customFields:
-        deliveryType === "gift"
+        isStaging ? undefined : deliveryType === "gift"
           ? { battleTag }
           : deliveryType === "direct"
           ? { email, password }
@@ -218,6 +219,7 @@ export function useProductDelivery({
     return added;
   }, [
     isFormValid,
+    isStaging,
     deliveryType,
     selectedVariation,
     regionInfo,
@@ -256,6 +258,7 @@ export function useProductDelivery({
     options,
     isFormValid,
     handleAddToCart,
+    isStaging,
     isCartFull,
     fallbackImage,
   };

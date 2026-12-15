@@ -1,3 +1,4 @@
+import { IS_STAGING } from "@/lib/staging";
 import type { MetadataRoute } from "next";
 import { getSeoSitemapData } from "@/lib/graphql";
 import { productSeoRegion } from "@/lib/regions";
@@ -20,6 +21,7 @@ function latest(dates: Array<Date | undefined>): Date | undefined {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  if (IS_STAGING) return [];
   const data = await getSeoSitemapData();
 
   const latestProduct = latest((data?.products ?? []).map((product) => toDate(product.modified)));

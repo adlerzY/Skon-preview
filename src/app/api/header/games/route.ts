@@ -1,3 +1,4 @@
+import { IS_STAGING, STAGING_NO_STORE } from "@/lib/staging";
 import { NextResponse } from "next/server";
 import { getHeaderPublicNavigationData } from "@/lib/graphql";
 
@@ -7,9 +8,7 @@ export async function GET() {
     return NextResponse.json(
       { games },
       {
-        headers: {
-          "Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
-        },
+        headers: IS_STAGING ? STAGING_NO_STORE : { "Cache-Control": "public, max-age=300, stale-while-revalidate=3600" },
       },
     );
   } catch {

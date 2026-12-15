@@ -1,5 +1,5 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { storefrontCache } from "@/lib/storefrontCache";
 import { fetchGraphQL } from "@/lib/graphql";
 import { SITE_MAINTENANCE_QUERY, SITE_NOTICE_QUERY } from "@/lib/graphql/admin";
 
@@ -13,7 +13,7 @@ export interface MaintenanceSettings {
   description: string;
 }
 
-const loadMaintenanceSettings = unstable_cache(
+const loadMaintenanceSettings = storefrontCache(
   async (): Promise<MaintenanceSettings> => {
     const data = await fetchGraphQL(
       SITE_MAINTENANCE_QUERY,

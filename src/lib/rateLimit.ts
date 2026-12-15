@@ -1,6 +1,7 @@
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { isIP } from "node:net";
+import { IS_STAGING } from "@/lib/staging";
 
 interface RateLimitEntry { count: number; resetAt: number; }
 
@@ -9,7 +10,8 @@ const CLEANUP_INTERVAL_MS = 10 * 60 * 1000;
 let lastCleanup = Date.now();
 
 function cleanupMemory(now: number) {
-  if (now - lastCleanup < CLEANUP_INTERVAL_MS) return;
+  const interval = IS_STAGING && memoryStore.size >= 4096 ? 1_000 : CLEANUP_INTERVAL_MS;
+  if (now - lastCleanup < interval) return;
   lastCleanup = now;
   for (const [key, entry] of memoryStore) {
     if (now > entry.resetAt) memoryStore.delete(key);
@@ -21,6 +23,7 @@ function checkMemoryRateLimit(key: string, max: number, windowMs: number): boole
   cleanupMemory(now);
   const entry = memoryStore.get(key);
   if (!entry || now > entry.resetAt) {
+    if (IS_STAGING && memoryStore.size >= 4096 && !entry) return false;
     memoryStore.set(key, { count: 1, resetAt: now + windowMs });
     return true;
   }
@@ -30,7 +33,7 @@ function checkMemoryRateLimit(key: string, max: number, windowMs: number): boole
 }
 
 const isProduction = process.env.NODE_ENV === "production";
-const isStaging = process.env.APP_ENV === "staging" || process.env.VERCEL === "1";
+const isStaging = IS_STAGING;
 const hasUpstash = !isStaging && Boolean(
   process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
 );

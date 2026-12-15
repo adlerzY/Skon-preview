@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { KNOWN_REGIONS, DEFAULT_REGION } from "@/lib/regions";
 import { SITE_URL } from "@/lib/seo/site";
 import { DEVICE_COOKIE } from "@/lib/security/constants";
+import { IS_STAGING, STAGING_NO_STORE, sandboxOrigin } from "@/lib/staging";
 
 const REGION_COOKIE = "store_region";
 const AUTH_TOKEN_COOKIE = "a2b_auth_token";
@@ -529,27 +530,40 @@ async function proxyInner(request: NextRequest) {
   return finalizeAuthCookie(response, refreshed);
 }
 
+const STAGING_READ_APIS = new Set([
+  "/api/search", "/api/header/games", "/api/header/navigation", "/api/blog/posts",
+  "/api/reviews/list", "/api/health",
+]);
+
+function stagingResponse(response: NextResponse): NextResponse {
+  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  for (const [name, value] of Object.entries(STAGING_NO_STORE)) response.headers.set(name, value);
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
-  if (process.env.APP_ENV === "staging" || process.env.VERCEL === "1") {
+  if (IS_STAGING) {
     const path = request.nextUrl.pathname;
-    if (process.env.APP_ENV === "staging" && request.nextUrl.pathname === "/api/sandbox/order" && request.method === "POST") {
-      const response = NextResponse.next();
-      response.headers.set("X-Robots-Tag", "noindex, nofollow");
-      return response;
+    const origin = sandboxOrigin();
+    const sandbox = origin !== null && request.nextUrl.origin === origin;
+    if (sandbox && path === "/api/sandbox/order" && request.method === "POST") {
+      return stagingResponse(NextResponse.next());
     }
-    const readApis = new Set(["/api/search", "/api/header/games", "/api/header/navigation", "/api/blog/posts", "/api/reviews/list", "/api/health"]);
+    const sandboxPage = path === "/cart" || path === "/sandbox-checkout";
     if (!["GET", "HEAD"].includes(request.method) ||
-        ((path === "/api" || path.startsWith("/api/")) && !readApis.has(path)) ||
-        /^\/(?:[^/]+\/)?(?:cart|checkout|my-account|admin|admin-login|login|register)(?:\/|$)/i.test(path)) {
-      return new NextResponse("Staging is read-only", { status: 403, headers: { "X-Robots-Tag": "noindex, nofollow" } });
+        ((path === "/api" || path.startsWith("/api/")) && !STAGING_READ_APIS.has(path)) ||
+        (sandboxPage && !sandbox) ||
+        (!sandboxPage && /^\/(?:[^/]+\/)?(?:cart|checkout|my-account|admin|admin-login|login|register)(?:\/|$)/i.test(path))) {
+      return stagingResponse(new NextResponse("Staging is read-only", { status: 403 }));
     }
     for (const name of [AUTH_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE, SESSION_ID_COOKIE, REFRESH_COOLDOWN_COOKIE]) {
       request.cookies.delete(name);
     }
-    const response = await proxyInner(request);
-    response.headers.set("X-Robots-Tag", "noindex, nofollow");
-    return response;
+    if (!sandboxPage) return stagingResponse(await proxyInner(request));
+
+    return stagingResponse(NextResponse.next({ request }));
   }
+
   const rejected = originGuard(request) ?? csrfGuard(request);
 
   if (rejected) {

@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { unstable_cache } from "next/cache";
+import { storefrontCache } from "@/lib/storefrontCache";
 import { fetchGraphQL } from "./client";
 import { formatProducts, sanitizeHtml } from "./utils";
 import { extractTocAndInjectIds } from "@/lib/blogToc";
@@ -165,13 +165,13 @@ async function loadHeaderRegionsData() {
   return { regions };
 }
 
-const cachedHeaderNavigation = unstable_cache(
+const cachedHeaderNavigation = storefrontCache(
   loadHeaderPublicNavigationData,
   ["header-public-navigation-data"],
   { tags: ["header-data"], revalidate: 900 }
 );
 
-const cachedHeaderRegions = unstable_cache(
+const cachedHeaderRegions = storefrontCache(
   loadHeaderRegionsData,
   ["header-regions-data"],
   { tags: ["regions"], revalidate: 900 }
@@ -181,7 +181,7 @@ export const getHeaderPublicNavigationData = cache(cachedHeaderNavigation);
 
 export const getHeaderRegionsData = cache(cachedHeaderRegions);
 
-const cachedHomeHero = unstable_cache(
+const cachedHomeHero = storefrontCache(
   async () => {
     const data = await fetchGraphQL(
       `
@@ -221,7 +221,7 @@ export const getHomeHeroData = cache(async () => {
   }
 });
 
-const cachedHomeFeatured = unstable_cache(
+const cachedHomeFeatured = storefrontCache(
   async (activeRegion: string) => {
     const data = await fetchGraphQL(
       `
@@ -262,7 +262,7 @@ export async function getHomeFeaturedProducts(activeRegion: string = "eu"): Prom
   }
 }
 
-const cachedHomeLatest = unstable_cache(
+const cachedHomeLatest = storefrontCache(
   async (activeRegion: string) => {
     const data = await fetchGraphQL(
       `
@@ -340,7 +340,7 @@ async function loadCategoryShell(slug: string) {
 
   const categoryTag = buildSlugTag("category", slug);
 
-  const cached = unstable_cache(
+  const cached = storefrontCache(
     async () => {
       const data = await fetchGraphQL(
         CATEGORY_SHELL_QUERY,
@@ -378,7 +378,7 @@ async function loadCategoryProducts(slug: string, activeRegion: string, related:
   const categoryTag = buildSlugTag("category", slug);
   const categoryPricingTag = buildSlugTag("category-pricing", slug);
 
-  const cached = unstable_cache(
+  const cached = storefrontCache(
     async (): Promise<ProductNode[]> => {
       const collected: ProductNode[] = [];
       let after: string | null = null;
@@ -437,7 +437,7 @@ export async function getProducts(categorySlug: string, activeRegion: string = "
 }
 
 export async function getHeaderBlogCategories() {
-  const cached = unstable_cache(
+  const cached = storefrontCache(
     async () => {
       const data = await fetchGraphQL(
         `
@@ -474,7 +474,7 @@ export async function getHeaderBlogCategories() {
 async function loadPostDetail(slug: string) {
   if (!slug) return null;
 
-  const cached = unstable_cache(
+  const cached = storefrontCache(
     async () => {
       const data = await fetchGraphQL(
         `
@@ -554,7 +554,7 @@ export async function getRelatedPosts(params: {
     ...(parentCategorySlug ? [`blog-category-${parentCategorySlug}`] : []),
   ];
 
-  const cached = unstable_cache(
+  const cached = storefrontCache(
     async () => {
       const primary = await fetchGraphQL(
         `
@@ -708,7 +708,7 @@ const EMPTY_PRICING_SLICE: ProductPricingSlice = {
 };
 
 async function getProductDetailContent(slug: string) {
-  const cached = unstable_cache(
+  const cached = storefrontCache(
     async () => {
       const data = await fetchGraphQL(
         PRODUCT_DETAIL_CONTENT_QUERY,
@@ -752,7 +752,7 @@ async function getProductDetailPricing(
 ): Promise<ProductPricingSlice | null> {
   const tags = productTagVariants("product-pricing", slug);
 
-  const cached = unstable_cache(
+  const cached = storefrontCache(
     async (): Promise<ProductPricingSlice | null> => {
       const data = await fetchGraphQL(
         PRODUCT_DETAIL_PRICING_QUERY,
@@ -816,7 +816,7 @@ export async function getProductDetail(
 }
 
 export async function getRegions() {
-  const cached = unstable_cache(
+  const cached = storefrontCache(
     async () => {
       const data = await fetchGraphQL(
         `
@@ -851,7 +851,7 @@ export async function getRegions() {
 async function loadBlogCategoryArchive(slug: string) {
   if (!slug) return null;
 
-  const cached = unstable_cache(
+  const cached = storefrontCache(
     async () => {
       const data = await fetchGraphQL(
         `
@@ -884,7 +884,7 @@ export const getBlogCategoryArchive = cache(loadBlogCategoryArchive);
 async function loadBlogTagArchive(slug: string) {
   if (!slug) return null;
 
-  const cached = unstable_cache(
+  const cached = storefrontCache(
     async () => {
       const data = await fetchGraphQL(
         `

@@ -2,7 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { productSeoRegion } from "@/lib/regions";
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
+import { storefrontCache } from "@/lib/storefrontCache";
 import { fetchGraphQL } from "./client";
 import { formatProducts, sanitizeHtml } from "./utils";
 import type { ContentMatrix, ProductNode, VariationCard } from "./types";
@@ -169,7 +169,7 @@ function pricingTags(slug: string): string[] {
 }
 
 async function loadHero(slug: string): Promise<ProductHeroData | null> {
-  const run = unstable_cache(
+  const run = storefrontCache(
     async (): Promise<ProductHeroData | null> => {
       const data = await fetchGraphQL(PRODUCT_HERO_QUERY, { id: slug }, [`product-${slug}`]);
 
@@ -196,7 +196,7 @@ async function loadHero(slug: string): Promise<ProductHeroData | null> {
 // GraphQL returns every region in the same response. Share that cache entry,
 // then derive only the requested region's display prices outside the cache.
 async function loadPricing(slug: string, region: string): Promise<ProductPricing | null> {
-  const loadCards = unstable_cache(
+  const loadCards = storefrontCache(
     async (): Promise<ProductNode | null> => {
       const data = await fetchGraphQL(PRODUCT_PRICING_QUERY, { id: slug }, [], "no-store");
       if (data === null) throw new Error(`دریافت قیمت محصول «${slug}» با خطا مواجه شد`);
@@ -224,7 +224,7 @@ async function loadPricing(slug: string, region: string): Promise<ProductPricing
 }
 
 async function loadBody(slug: string): Promise<ProductBodyData | null> {
-  const run = unstable_cache(
+  const run = storefrontCache(
     async (): Promise<ProductBodyData | null> => {
       const data = await fetchGraphQL(PRODUCT_BODY_QUERY, { id: slug }, [`product-${slug}`]);
 

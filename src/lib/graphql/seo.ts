@@ -1,5 +1,5 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { storefrontCache } from "@/lib/storefrontCache";
 import { fetchGraphQL } from "./client";
 
 export interface SeoProductCategoryIndexItem {
@@ -232,7 +232,7 @@ async function loadBlogPostIndex() {
 }
 
 export async function getSeoSitemapData() {
-  const cached = unstable_cache(
+  const cached = storefrontCache(
     async () => {
       // Only the complete index is cached. Refresh independent sections concurrently.
       const [products, productCategories, blogCategories, blogPosts] = await Promise.all([

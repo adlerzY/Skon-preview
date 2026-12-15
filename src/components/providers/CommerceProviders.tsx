@@ -7,12 +7,12 @@ import { HeaderViewerProvider } from "@/components/Header/HeaderViewerProvider";
 import AuthRefresher from "@/components/account/AuthRefresher";
 import TopLoader from "@/components/ui/TopLoader";
 
-export default function CommerceProviders({ children }: { children: ReactNode }) {
+export default function CommerceProviders({ children, isStaging = false }: { children: ReactNode; isStaging?: boolean }) {
   return (
     <ToastProvider>
-      <CartProvider>
-        <HeaderViewerProvider>
-          <AuthRefresher />
+      <CartProvider isStaging={isStaging}>
+        <HeaderViewerProvider disabled={isStaging}>
+          {!isStaging && <AuthRefresher />}
           <Suspense fallback={null}>
             <TopLoader />
           </Suspense>

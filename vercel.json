@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "fix/sandbox-checkout": false
+    }
+  }
+}

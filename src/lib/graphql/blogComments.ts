@@ -1,10 +1,10 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { storefrontCache } from "@/lib/storefrontCache";
 import { fetchGraphQL } from "./client";
 import { POST_COMMENTS_QUERY } from "./blog";
 import { resolveAvatarUrl } from "@/lib/avatars";
 
-const loadPostComments = unstable_cache(
+const loadPostComments = storefrontCache(
   async (postId: string, after: string | null) => {
     const data = await fetchGraphQL(
       POST_COMMENTS_QUERY,
