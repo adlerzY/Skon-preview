@@ -532,6 +532,11 @@ async function proxyInner(request: NextRequest) {
 export async function proxy(request: NextRequest) {
   if (process.env.APP_ENV === "staging" || process.env.VERCEL === "1") {
     const path = request.nextUrl.pathname;
+    if (process.env.APP_ENV === "staging" && request.nextUrl.pathname === "/api/sandbox/order" && request.method === "POST") {
+      const response = NextResponse.next();
+      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+      return response;
+    }
     const readApis = new Set(["/api/search", "/api/header/games", "/api/header/navigation", "/api/blog/posts", "/api/reviews/list", "/api/health"]);
     if (!["GET", "HEAD"].includes(request.method) ||
         ((path === "/api" || path.startsWith("/api/")) && !readApis.has(path)) ||
