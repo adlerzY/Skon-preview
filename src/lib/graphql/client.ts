@@ -285,6 +285,17 @@ export async function fetchGraphQL(
   previousAuthToken?: string,
   extraHeaders: Record<string, string> = {}
 ): Promise<any> {
+  if (process.env.APP_ENV === "staging" || process.env.VERCEL === "1") {
+    // Only anonymous, explicitly named read queries are permitted.
+    // Reject mixed documents and shorthand operations rather than guessing.
+    const document = query.replace(/#[^\r\n]*/g, "").trim();
+    if (authToken || sessionId || bootstrapProof || previousAuthToken ||
+        Object.keys(extraHeaders).length ||
+        !/^query\s+[A-Za-z_][A-Za-z_0-9]*\s*(?:\(|\{)/.test(document) ||
+        /\b(?:mutation|subscription)\b/i.test(document)) {
+      return null;
+    }
+  }
   const strategy = normalizeStrategy(cacheStrategy);
 
   const args: ExecuteArgs = {
