@@ -232,6 +232,8 @@ export default function AdminOrderDetail({ order: initialOrder, id }: { order?: 
     try {
       const data = await postOrder({ action: "revealCredentials", orderId: order.databaseId, itemId: item.databaseId });
       const list = data?.adminRevealOrderCredentials?.credentials;
+      if (!Array.isArray(list)) throw new Error("پاسخ اطلاعات ورود نامعتبر است");
+      if (!list.length && item.credentialTypes?.length) throw new Error("اطلاعات ثبت شده قابل بازیابی نیست؛ با مدیر سیستم بررسی کنید.");
       setCredentials((previous) => ({ ...previous, [item.databaseId]: Array.isArray(list) ? list : [] }));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "نمایش اطلاعات ورود انجام نشد");
@@ -269,44 +271,6 @@ export default function AdminOrderDetail({ order: initialOrder, id }: { order?: 
     }
   };
 
-  useEffect(() => {
-    if (!order || order.paymentStatus !== "paid" || !permissions.includes("orders.fulfill")) return;
-
-    const pending = order.items.filter(
-      (item) =>
-        item.deliveryMethod !== "code" &&
-        !item.credentialsWiped &&
-        credentials[item.databaseId] === undefined
-    );
-
-    if (!pending.length) return;
-
-    let active = true;
-
-    (async () => {
-      for (const item of pending) {
-        try {
-          const data = await postOrder({
-            action: "revealCredentials",
-            orderId: order.databaseId,
-            itemId: item.databaseId,
-          });
-          const list = data?.adminRevealOrderCredentials?.credentials;
-
-          if (active && Array.isArray(list)) {
-            setCredentials((previous) => ({
-              ...previous,
-              [item.databaseId]: list,
-            }));
-          }
-        } catch {}
-      }
-    })();
-
-    return () => {
-      active = false;
-    };
-  }, [order?.databaseId, order?.paymentStatus, order?.items, permissions, postOrder]);
 
   if (!order) {
     return (
@@ -398,6 +362,7 @@ export default function AdminOrderDetail({ order: initialOrder, id }: { order?: 
 
                   {!isCode && isPaid ? (
                     <div className="space-y-3 border-t border-brand-surface_hover px-4 py-3">
+                      <div className="text-[13px] font-medium text-brand-active">اطلاعات واردشده مشتری</div>
                       {shown ? (
                         shown.length > 0 ? (
                           <div className="space-y-1.5">
@@ -446,14 +411,14 @@ export default function AdminOrderDetail({ order: initialOrder, id }: { order?: 
                         ) : (
                           <p className="text-[12px] text-brand-m_khonsa">اطلاعات ورودی برای این آیتم ثبت نشده است.</p>
                         )
-                      ) : !item.credentialsWiped ? (
-                        <AdminButton onClick={() => void revealCredentials(item)} disabled={credBusy === item.databaseId}>
-                          نمایش اطلاعات ورود
-                        </AdminButton>
+                      ) : item.credentialsWiped ? (
+                        <p className="text-[12px] text-brand-m_khonsa">اطلاعات ورود طبق سیاست نگهداری حذف شده است.</p>
+                      ) : !canFulfill ? (
+                        <p className="text-[12px] text-brand-m_khonsa">مجوز مشاهده اطلاعات ورود وجود ندارد.</p>
                       ) : (
-                        <p className="text-[12px] text-brand-m_khonsa">
-                          اطلاعات ورود ۲۴ ساعت پس از تکمیل حذف شده است.
-                        </p>
+                        <AdminButton onClick={() => void revealCredentials(item)} disabled={credBusy === item.databaseId}>
+                          نمایش اطلاعات واردشده مشتری
+                        </AdminButton>
                       )}
 
                       {item.wipeAt && !item.credentialsWiped ? (
@@ -568,10 +533,10 @@ export default function AdminOrderDetail({ order: initialOrder, id }: { order?: 
             <details>
               <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[14px] font-semibold text-brand-active marker:content-none [&::-webkit-details-marker]:hidden">
                 <span>یادداشت‌های داخلی</span>
-                <span className="text-[13px] font-normal text-brand-surface_m">{faNumber(order.notes.length)}</span>
+                <span className="text-[13px] font-normal text-brand-surface_m">{faNumber((order.notes ?? []).length)}</span>
               </summary>
               <div className="space-y-2 border-t border-brand-surface_hover p-4">
-                {order.notes.map((entry) => (
+                {(order.notes ?? []).map((entry) => (
                   <div key={entry.id} className="rounded-[5px] border border-brand-surface_hover bg-brand-bg p-3">
                     <div className="whitespace-pre-wrap text-[14px] leading-7 text-brand-active">{entry.content}</div>
                     <div className="mt-1.5 text-[12px] text-brand-m_khonsa">
@@ -644,11 +609,11 @@ export default function AdminOrderDetail({ order: initialOrder, id }: { order?: 
             </AdminCard>
           ) : null}
 
-          {order.linkedTicketIds.length > 0 ? (
+          {(order.linkedTicketIds ?? []).length > 0 ? (
             <AdminCard className="overflow-hidden">
               <AdminSectionHeader title="تیکت‌های مرتبط" />
               <div>
-                {order.linkedTicketIds.map((ticketId) => (
+                {(order.linkedTicketIds ?? []).map((ticketId) => (
                   <Link
                     key={ticketId}
                     href={`/admin/tickets/${ticketId}`}
