@@ -348,7 +348,7 @@ async function loadCategoryShell(slug: string) {
         [categoryTag, "banners", buildSlugTag("banners", slug)]
       );
 
-      if (data === null) {
+      if (data === null || !Object.prototype.hasOwnProperty.call(data, "productCategory")) {
         throw new Error(`دریافت اطلاعات دسته‌بندی «${slug}» با خطا مواجه شد`);
       }
 
@@ -358,7 +358,7 @@ async function loadCategoryShell(slug: string) {
       return {
         ...category,
         description: sanitizeHtml(category.description) ?? "",
-        banners: safeBannerUrls(category.banners ?? []),
+        banners: safeBannerUrls(Array.isArray(category.banners) ? category.banners.filter(Boolean) : []),
       };
     },
     ["category-shell", slug],
@@ -395,7 +395,7 @@ async function loadCategoryProducts(slug: string, activeRegion: string, related:
           "no-store"
         );
 
-        if (data === null) {
+        if (!Array.isArray(data?.products?.nodes)) {
           throw new Error(`دریافت محصولات دسته‌بندی «${slug}» با خطا مواجه شد`);
         }
 
