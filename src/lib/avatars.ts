@@ -1,7 +1,7 @@
 import "server-only";
 import { promises as fs } from "fs";
 import path from "path";
-import { unstable_cache } from "next/cache";
+import { storefrontCache } from "@/lib/storefrontCache";
 
 const AVATARS_ROOT = path.join(process.cwd(), "public", "avatars");
 const USERS_DIR = path.join(AVATARS_ROOT, "users");
@@ -79,7 +79,7 @@ async function scanDir(dir: string, urlPrefix: string): Promise<AvatarEntry[]> {
   }
 }
 
-const loadManifest = unstable_cache(
+const loadManifest = storefrontCache(
   async (): Promise<AvatarManifest> => {
     const [users, admin] = await Promise.all([
       scanDir(USERS_DIR, "/avatars/users"),

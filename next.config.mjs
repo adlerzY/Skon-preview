@@ -18,6 +18,12 @@ const noIndexHeaders = [
 
 const isStaging = process.env.APP_ENV === 'staging' || process.env.VERCEL === '1';
 
+const stagingCacheHeaders = [
+  { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
+  { key: 'CDN-Cache-Control', value: 'no-store' },
+  { key: 'Cloudflare-CDN-Cache-Control', value: 'no-store' },
+  { key: 'Vercel-CDN-Cache-Control', value: 'no-store' },
+];
 const nextConfig = {
   poweredByHeader: false,
   compress: true,
@@ -60,7 +66,7 @@ const nextConfig = {
       {
         source: '/:path*',
         headers: [
-          ...(isStaging ? noIndexHeaders : []),
+          ...(isStaging ? [...noIndexHeaders, ...stagingCacheHeaders] : []),
           { key: 'Strict-Transport-Security', value: 'max-age=15552000' },
           { key: 'Content-Security-Policy', value: "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'" },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -76,7 +82,7 @@ const nextConfig = {
       { source: '/my-account/:path*', headers: noIndexHeaders },
       { source: '/cart', headers: noIndexHeaders },
 
-      {
+      ...(!isStaging ? [{
         source: '/:dir(images|avatars)/:path*',
         headers: [
           {
@@ -84,7 +90,7 @@ const nextConfig = {
             value: 'public, max-age=2592000, stale-while-revalidate=31536000',
           },
         ],
-      },
+      }] : []),
     ];
   },
 

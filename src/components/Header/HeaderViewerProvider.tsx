@@ -34,19 +34,21 @@ export function notifyAuthStateChanged() {
 export function HeaderViewerProvider({
   children,
   initialState,
+  disabled = false,
 }: {
   children: ReactNode;
   initialState?: HeaderViewerState;
+  disabled?: boolean;
 }) {
   const [state, setState] = useState<HeaderViewerState>(
-    initialState ?? { user: null, loading: true },
+    initialState ?? { user: null, loading: !disabled },
   );
   const abortRef = useRef<AbortController | null>(null);
 
   const refresh = useCallback(async () => {
     abortRef.current?.abort();
 
-    if (!hasLoginCookie()) {
+    if (disabled || !hasLoginCookie()) {
       abortRef.current = null;
       setState({ user: null, loading: false });
       return;
@@ -76,7 +78,7 @@ export function HeaderViewerProvider({
     } finally {
       window.clearTimeout(timeout);
     }
-  }, []);
+  }, [disabled]);
 
   useEffect(() => {
     const handleAuthStateChanged = () => {
@@ -88,10 +90,10 @@ export function HeaderViewerProvider({
   }, [refresh]);
 
   useEffect(() => {
-    if (initialState && !initialState.loading) return;
+    if (disabled || (initialState && !initialState.loading)) return;
     void refresh();
     return () => abortRef.current?.abort();
-  }, [initialState, refresh]);
+  }, [disabled, initialState, refresh]);
 
   const value = useMemo(() => state, [state]);
   return <HeaderViewerContext.Provider value={value}>{children}</HeaderViewerContext.Provider>;

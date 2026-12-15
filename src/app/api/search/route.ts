@@ -1,3 +1,4 @@
+import { IS_STAGING, STAGING_NO_STORE } from "@/lib/staging";
 import { NextRequest, NextResponse } from "next/server";
 import { searchProductsByKeyword } from "@/actions/search";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
@@ -22,6 +23,6 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json(
     { products: result.products },
-    { headers: { "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=120" } }
+    { headers: IS_STAGING ? STAGING_NO_STORE : { "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=120" } }
   );
 }

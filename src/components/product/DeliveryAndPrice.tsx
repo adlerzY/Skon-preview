@@ -338,6 +338,9 @@ function DeliveryDetails({ purchase }: { purchase: ProductPurchaseState }) {
   const { deliveryType, email, setEmail, password, setPassword, battleTag, setBattleTag, options } = purchase;
 
   if (!deliveryType) return null;
+  if (purchase.isStaging && deliveryType !== "code") {
+    return <p className="text-sm">برای این سفارش آزمایشی اطلاعات حساب وارد نکنید.</p>;
+  }
 
   const meta = DELIVERY_META[deliveryType];
   const option = options.find((item) => item.type === deliveryType);

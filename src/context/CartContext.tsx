@@ -9,6 +9,7 @@ import { MAX_CART_QUANTITY } from "@/lib/cartLimits";
 
 const CART_COOKIE = "a2b_cart";
 const CART_STORAGE_KEY = "a2b_cart_v2";
+const STAGING_CART_STORAGE_KEY = "a2b_sandbox_cart_v2";
 const CART_STORAGE_VERSION = 2;
 const CART_STORAGE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_CART_ITEMS = 10;
@@ -85,24 +86,27 @@ function parseStoredCart(raw: string | null): CartItem[] {
   }
 }
 
-function readStoredCart(): CartItem[] {
+function readStoredCart(isStaging: boolean): CartItem[] {
   if (typeof window === "undefined") return [];
+  const storageKey = isStaging ? STAGING_CART_STORAGE_KEY : CART_STORAGE_KEY;
   try {
-    const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed?.version === CART_STORAGE_VERSION && typeof parsed?.savedAt === "number") {
         if (Date.now() - parsed.savedAt <= CART_STORAGE_TTL_MS) {
           return parseStoredCart(JSON.stringify(parsed.items));
         }
-        window.localStorage.removeItem(CART_STORAGE_KEY);
+        window.localStorage.removeItem(storageKey);
       }
     }
   } catch {
     try {
-      window.localStorage.removeItem(CART_STORAGE_KEY);
+      window.localStorage.removeItem(storageKey);
     } catch {}
   }
+
+  if (isStaging) return [];
 
   const legacy = parseStoredCart(getClientCookie(CART_COOKIE));
   if (legacy.length) {
@@ -118,16 +122,16 @@ function readStoredCart(): CartItem[] {
   return legacy;
 }
 
-function persistCart(items: CartItem[]): void {
+function persistCart(items: CartItem[], isStaging: boolean): void {
   if (typeof window === "undefined") return;
   try {
     const sanitized = items.slice(0, MAX_CART_ITEMS).map(stripSensitiveFields);
-    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify({
+    window.localStorage.setItem(isStaging ? STAGING_CART_STORAGE_KEY : CART_STORAGE_KEY, JSON.stringify({
       version: CART_STORAGE_VERSION,
       savedAt: Date.now(),
       items: sanitized,
     }));
-    removeClientCookie(CART_COOKIE);
+    if (!isStaging) removeClientCookie(CART_COOKIE);
   } catch {}
 }
 
@@ -144,6 +148,7 @@ export function itemNeedsCredentials(item: CartItem): boolean {
 interface CartContextType {
   cart: CartItem[];
   isReady: boolean;
+  isStaging: boolean;
   addToCart: (item: NewCartItem, quantity?: number) => boolean;
   removeFromCart: (id: string) => void;
   updateQuantity: (id: string, quantity: number) => void;
@@ -159,7 +164,7 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const CartProvider: React.FC<{ children: React.ReactNode; isStaging?: boolean }> = ({ children, isStaging = false }) => {
   const { showToast } = useToast();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isMounted, setIsMounted] = useState(false);
@@ -173,26 +178,27 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
-    const stored = readStoredCart();
+    const stored = readStoredCart(isStaging);
     const hydrated = stored.map((item) => ({
       ...item,
-      customFields: getCredentials(item.id) ?? undefined,
+      customFields: isStaging ? undefined : getCredentials(item.id) ?? undefined,
     }));
     cartRef.current = hydrated;
     setCart(hydrated);
     setIsMounted(true);
-  }, []);
+  }, [isStaging]);
 
   useEffect(() => {
     if (!isMounted) return;
     const timer = setTimeout(() => {
-      persistCart(cart);
+      persistCart(cart, isStaging);
     }, 150);
     return () => clearTimeout(timer);
-  }, [cart, isMounted]);
+  }, [cart, isMounted, isStaging]);
 
   const addToCart = useCallback(
     (item: NewCartItem, quantity: number = 1): boolean => {
+      if (isStaging) item = { ...item, customFields: undefined };
       const requested = Math.max(1, Math.floor(quantity) || 1);
       const currentTotal = cartRef.current.reduce((sum, entry) => sum + entry.quantity, 0);
 
@@ -234,15 +240,15 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       return true;
     },
-    [showToast, commit]
+    [showToast, commit, isStaging]
   );
 
   const removeFromCart = useCallback(
     (id: string) => {
-      removeCredentials(id);
+      if (!isStaging) removeCredentials(id);
       commit((previous) => previous.filter((item) => item.id !== id));
     },
-    [commit]
+    [commit, isStaging]
   );
 
   const updateQuantity = useCallback(
@@ -285,7 +291,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const updateCredentials = useCallback(
     (id: string, credentials: NonNullable<CartItem["customFields"]>) => {
-      saveCredentials(id, credentials);
+      if (isStaging) return;
+    saveCredentials(id, credentials);
       commit((previous) => previous.map((item) => (item.id === id ? { ...item, customFields: credentials } : item)));
     },
     [commit]
@@ -314,26 +321,26 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const clearSensitiveCredentials = useCallback(() => {
-    cartRef.current.forEach((item) => removeCredentials(item.id));
+    if (!isStaging) cartRef.current.forEach((item) => removeCredentials(item.id));
     commit((previous) => previous.map((item) => ({ ...item, customFields: undefined })));
-  }, [commit]);
+  }, [commit, isStaging]);
 
   const removePurchased = useCallback((ids: string[]) => {
     const purchased = new Set(ids);
-    purchased.forEach(id => removeCredentials(id));
+    if (!isStaging) purchased.forEach(id => removeCredentials(id));
     commit(previous => previous.filter(item => !purchased.has(item.id)));
     // Redirects can unmount the provider before the debounced persistence runs.
-    persistCart(cartRef.current);
-  }, [commit]);
+    persistCart(cartRef.current, isStaging);
+  }, [commit, isStaging]);
 
   const clearCart = useCallback(() => {
     clearSensitiveCredentials();
     commit(() => []);
     try {
-      window.localStorage.removeItem(CART_STORAGE_KEY);
+      window.localStorage.removeItem(isStaging ? STAGING_CART_STORAGE_KEY : CART_STORAGE_KEY);
     } catch {}
-    removeClientCookie(CART_COOKIE);
-  }, [clearSensitiveCredentials, commit]);
+    if (!isStaging) removeClientCookie(CART_COOKIE);
+  }, [clearSensitiveCredentials, commit, isStaging]);
 
   const totalPrice = useMemo(() => payableItems(cart).reduce((sum, item) => sum + item.price * item.quantity, 0), [cart]);
   const totalQuantity = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
@@ -343,6 +350,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       removePurchased,
       cart,
       isReady: isMounted,
+      isStaging,
       addToCart,
       removeFromCart,
       updateQuantity,
@@ -358,6 +366,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       removePurchased,
       cart,
       isMounted,
+      isStaging,
       addToCart,
       removeFromCart,
       updateQuantity,

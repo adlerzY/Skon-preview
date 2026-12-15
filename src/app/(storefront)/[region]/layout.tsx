@@ -5,12 +5,13 @@ import Header from "@/components/Header/Header";
 import Footer from "@/components/Footer/Footer";
 import RegionCookieSync from "@/components/Header/RegionCookieSync";
 import { KNOWN_REGIONS } from "@/lib/regions";
+import { IS_STAGING } from "@/lib/staging";
 import { DEFAULT_SEO_DESCRIPTION, makeMetadata, SEO_REGION } from "@/lib/seo/site";
 
 export const revalidate = 900;
 
 export function generateStaticParams() {
-  return [{ region: SEO_REGION }];
+  return IS_STAGING ? [] : [{ region: SEO_REGION }];
 }
 
 export async function generateMetadata({

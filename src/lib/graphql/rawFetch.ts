@@ -3,6 +3,7 @@ import { createHmac } from "crypto";
 import { SESSION_ID_COOKIE } from "@/lib/auth/constants";
 import { getClientIp } from "@/lib/rateLimit";
 import "server-only";
+import { IS_STAGING } from "@/lib/staging";
 
 const WP_GRAPHQL_URL = process.env.NEXT_PUBLIC_WORDPRESS_API_URL;
 const INTERNAL_WP_GRAPHQL_URL = process.env.INTERNAL_WORDPRESS_API_URL;
@@ -52,6 +53,7 @@ export async function fetchGraphQLWithErrors(
   previousAuthToken?: string,
   extraHeaders: Record<string, string> = {}
 ): Promise<{ data: any; errorMessage: string | null }> {
+  if (IS_STAGING) return { data: null, errorMessage: "Sandbox does not forward account requests" };
   const { url: endpointUrl, hostHeader } = resolveEndpoint();
   let boundSessionId = sessionId;
   const needsSessionBinding = Boolean(authToken || bootstrapProof || previousAuthToken || sessionId);

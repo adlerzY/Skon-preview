@@ -1,8 +1,8 @@
-import { notFound } from "next/navigation";
-import SandboxCheckout from "./sandbox-checkout";
+import { notFound, redirect } from "next/navigation";
+import { sandboxOrigin } from "@/lib/staging";
 
 export const dynamic = "force-dynamic";
 export default function Page() {
-  if (process.env.APP_ENV !== "staging") notFound();
-  return <SandboxCheckout />;
+  if (!sandboxOrigin()) notFound();
+  redirect("/cart");
 }

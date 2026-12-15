@@ -1,4 +1,4 @@
-import { unstable_cache } from "next/cache";
+import { storefrontCache } from "@/lib/storefrontCache";
 import { cache } from "react";
 import { fetchGraphQL } from "./client";
 import { HERO_TAB_FIELDS } from "./fragments";
@@ -14,7 +14,7 @@ function safeHeroTabUrls(tabs: HeroTabItem[]): HeroTabItem[] {
 async function loadCategoryHeroTabs(slug: string): Promise<HeroTabItem[]> {
   if (!slug) return [];
 
-  const cached = unstable_cache(
+  const cached = storefrontCache(
     async () => {
       const data = await fetchGraphQL(
         `

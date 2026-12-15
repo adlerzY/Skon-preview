@@ -2,13 +2,13 @@ import { cookies } from "next/headers";
 import { SESSION_ID_COOKIE } from "@/lib/auth/constants";
 import "server-only";
 
-const IS_STAGING = process.env.APP_ENV === "staging" || process.env.VERCEL === "1";
+import { IS_STAGING, SANDBOX_RESPONSE_HEADER, stagingUpstream } from "@/lib/staging";
 const WP_GRAPHQL_URL = process.env.NEXT_PUBLIC_WORDPRESS_API_URL;
 const INTERNAL_WP_GRAPHQL_URL = process.env.INTERNAL_WORDPRESS_API_URL;
 const FALLBACK_LOCAL_URL = "http://tazavesh.local/graphql";
 const IS_BUILD = process.env.NEXT_PHASE === "phase-production-build";
 const REQUEST_TIMEOUT_MS = Number(process.env.GRAPHQL_REQUEST_TIMEOUT_MS) || (IS_BUILD ? 8_000 : 10_000);
-const MAX_CONCURRENT = Number(process.env.GRAPHQL_MAX_CONCURRENCY) || (IS_BUILD ? 3 : 8);
+const MAX_CONCURRENT = IS_STAGING ? 3 : Number(process.env.GRAPHQL_MAX_CONCURRENCY) || (IS_BUILD ? 3 : 8);
 const QUEUE_WAIT_MS = 10_000;
 const BREAKER_THRESHOLD = 5;
 const BREAKER_COOLDOWN_MS = 15_000;
@@ -32,8 +32,13 @@ interface GraphQLRuntime {
   openUntil: number;
 }
 
-const RUNTIME_KEY = Symbol.for("arena2battle.graphql.runtime");
-const globalRuntime = globalThis as typeof globalThis & { [RUNTIME_KEY]?: GraphQLRuntime };
+const PRODUCTION_RUNTIME_KEY = Symbol.for("arena2battle.graphql.runtime");
+const STAGING_RUNTIME_KEY = Symbol.for("arena2battle.sandbox.graphql.runtime");
+const RUNTIME_KEY = IS_STAGING ? STAGING_RUNTIME_KEY : PRODUCTION_RUNTIME_KEY;
+const globalRuntime = globalThis as typeof globalThis & {
+  [PRODUCTION_RUNTIME_KEY]?: GraphQLRuntime;
+  [STAGING_RUNTIME_KEY]?: GraphQLRuntime;
+};
 const runtime: GraphQLRuntime =
   globalRuntime[RUNTIME_KEY] ??
   (globalRuntime[RUNTIME_KEY] = {
@@ -45,13 +50,9 @@ const runtime: GraphQLRuntime =
   });
 
 function resolveEndpoint(): { url: string; hostHeader?: string } {
+  if (IS_STAGING) return { url: stagingUpstream("/btl-sandbox-graphql").href };
   const publicUrl = WP_GRAPHQL_URL || (process.env.NODE_ENV === "production" ? "" : FALLBACK_LOCAL_URL);
   if (!publicUrl) throw new Error("NEXT_PUBLIC_WORDPRESS_API_URL is not configured in production");
-
-  if (IS_STAGING) {
-    if (new URL(publicUrl).protocol !== "https:") throw new Error("Staging requires HTTPS GraphQL");
-    return { url: publicUrl };
-  }
 
   if (!INTERNAL_WP_GRAPHQL_URL) {
     return { url: publicUrl };
@@ -143,6 +144,8 @@ function acquireSlot(): Promise<boolean> {
     return Promise.resolve(true);
   }
 
+  if (IS_STAGING && runtime.queue.length >= 12) return Promise.resolve(false);
+
   return new Promise<boolean>((resolve) => {
     const waiter: Waiter = {
       resolve,
@@ -168,7 +171,15 @@ function releaseSlot() {
 
 async function execute(args: ExecuteArgs): Promise<ExecuteResult> {
   const { query, variables, tags, strategy, authToken, sessionId, bootstrapProof, previousAuthToken, extraHeaders } = args;
-  const { url: endpointUrl, hostHeader } = resolveEndpoint();
+  let endpoint: ReturnType<typeof resolveEndpoint>;
+  try {
+    endpoint = resolveEndpoint();
+  } catch (error) {
+    if (!IS_STAGING) throw error;
+    return { data: null, failed: false };
+  }
+  const { url: endpointUrl, hostHeader } = endpoint;
+  const nonce = IS_STAGING ? crypto.randomUUID() : null;
 
   const stagingSecret = IS_STAGING ? process.env.BTL_STAGING_SHARED_SECRET : undefined;
   if (IS_STAGING && (!stagingSecret || stagingSecret.length < 32)) {
@@ -193,7 +204,9 @@ async function execute(args: ExecuteArgs): Promise<ExecuteResult> {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(stagingSecret ? { "X-BTL-Staging": stagingSecret } : {}),
+      ...(stagingSecret && nonce
+        ? { "X-BTL-Staging": stagingSecret, "X-BTL-Sandbox-Request": nonce, "Cache-Control": "no-store" }
+        : {}),
       ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
       ...(boundSessionId ? { "X-BTL-Session-ID": boundSessionId } : {}),
       ...(bootstrapProof ? { "X-BTL-Session-Bootstrap": bootstrapProof } : {}),
@@ -236,7 +249,9 @@ async function execute(args: ExecuteArgs): Promise<ExecuteResult> {
       return { data: null, failed: res.status >= 500 };
     }
 
+    if (nonce && res.headers.get(SANDBOX_RESPONSE_HEADER) !== nonce) return { data: null, failed: true };
     const json = await res.json();
+    if (IS_STAGING && json.errors) return { data: null, failed: false };
 
     if (json.errors) {
       console.error("GraphQL Errors:", JSON.stringify(json.errors, null, 2));
@@ -310,7 +325,7 @@ export async function fetchGraphQL(
       return null;
     }
   }
-  const strategy = normalizeStrategy(cacheStrategy);
+  const strategy: CacheStrategy = IS_STAGING ? { type: "no-store" } : normalizeStrategy(cacheStrategy);
 
   const args: ExecuteArgs = {
     query,
@@ -341,7 +356,7 @@ export async function fetchGraphQL(
   const key = [
     strategy.type,
     strategy.type === "revalidate" ? strategy.seconds : "",
-    tags.join(","),
+    IS_STAGING ? "" : tags.join(","),
     query,
     JSON.stringify(variables),
   ].join("\u0001");

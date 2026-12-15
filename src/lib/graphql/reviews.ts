@@ -1,5 +1,5 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { storefrontCache } from "@/lib/storefrontCache";
 import { fetchGraphQL } from "./client";
 import { resolveAvatarUrl } from "@/lib/avatars";
 
@@ -27,7 +27,7 @@ const GET_PRODUCT_REVIEWS_QUERY = `
   }
 `;
 
-const loadProductReviews = unstable_cache(
+const loadProductReviews = storefrontCache(
   async (productId: number, after: string | null) => {
     const data = await fetchGraphQL(
       GET_PRODUCT_REVIEWS_QUERY,

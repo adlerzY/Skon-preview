@@ -1,8 +1,10 @@
+import { IS_STAGING } from "@/lib/staging";
 import type { MetadataRoute } from "next";
 import { absoluteUrl } from "@/lib/seo/site";
 import { KNOWN_REGIONS } from "@/lib/regions";
 
 export default function robots(): MetadataRoute.Robots {
+  if (IS_STAGING) return { rules: { userAgent: "*", disallow: "/" } };
   return {
     rules: [
       {
