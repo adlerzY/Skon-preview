@@ -59,6 +59,7 @@ export const ADMIN_ORDER_QUERY = `
     adminOrder(id: $id) {
       databaseId orderNumber status paymentStatus fulfillmentStatus total currency date
       customerId customerName customerEmail linkedTicketIds
+      notes { id content date author }
       items { databaseId productId variationId productName quantity deliveryMethod deliveredQuantity fulfillmentStatus credentialTypes wipeAt credentialsWiped customerMessage }
     }
   }
