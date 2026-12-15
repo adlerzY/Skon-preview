@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Skon Preview
 
-## Getting Started
+A Next.js storefront for a digital commerce project, developed as part of a privately maintained product.
 
-First, run the development server:
+## Overview
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+This repository contains the web application layer of the project. Its focus is a responsive storefront, integration with backend services, and maintainable application development.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Technology stack
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Area | Technology |
+| --- | --- |
+| Framework | Next.js 16, React 19 |
+| Language | TypeScript |
+| Styling | Tailwind CSS |
+| Rate limiting and data utilities | Upstash Redis |
+| HTML sanitization | DOMPurify |
+| Tooling | ESLint, Next.js build tooling |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Development workflow
 
-## Learn More
+The project defines the following npm scripts:
 
-To learn more about Next.js, take a look at the following resources:
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the development server |
+| `npm run lint` | Run ESLint |
+| `npm run build` | Create a production build |
+| `npm run start` | Start the production server |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Full local operation requires project-specific configuration and authorized backend access. Internal infrastructure, credentials, deployment procedures and business logic documentation are intentionally not included in this public overview.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Project status and access
 
-## Deploy on Vercel
+This is a product development repository, not a general-purpose open-source starter kit. Public visibility does not imply an open-source license or access to the underlying services. No public support or contribution program is currently advertised.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Maintainer
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[adlerzY](https://github.com/adlerzY)
