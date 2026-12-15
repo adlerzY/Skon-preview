@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { SESSION_ID_COOKIE } from "@/lib/auth/constants";
 import "server-only";
 
+const IS_STAGING = process.env.APP_ENV === "staging" || process.env.VERCEL === "1";
 const WP_GRAPHQL_URL = process.env.NEXT_PUBLIC_WORDPRESS_API_URL;
 const INTERNAL_WP_GRAPHQL_URL = process.env.INTERNAL_WORDPRESS_API_URL;
 const FALLBACK_LOCAL_URL = "http://tazavesh.local/graphql";
@@ -46,6 +47,11 @@ const runtime: GraphQLRuntime =
 function resolveEndpoint(): { url: string; hostHeader?: string } {
   const publicUrl = WP_GRAPHQL_URL || (process.env.NODE_ENV === "production" ? "" : FALLBACK_LOCAL_URL);
   if (!publicUrl) throw new Error("NEXT_PUBLIC_WORDPRESS_API_URL is not configured in production");
+
+  if (IS_STAGING) {
+    if (new URL(publicUrl).protocol !== "https:") throw new Error("Staging requires HTTPS GraphQL");
+    return { url: publicUrl };
+  }
 
   if (!INTERNAL_WP_GRAPHQL_URL) {
     return { url: publicUrl };
@@ -164,6 +170,12 @@ async function execute(args: ExecuteArgs): Promise<ExecuteResult> {
   const { query, variables, tags, strategy, authToken, sessionId, bootstrapProof, previousAuthToken, extraHeaders } = args;
   const { url: endpointUrl, hostHeader } = resolveEndpoint();
 
+  const stagingSecret = IS_STAGING ? process.env.BTL_STAGING_SHARED_SECRET : undefined;
+  if (IS_STAGING && (!stagingSecret || stagingSecret.length < 32)) {
+    console.error("[graphql] Staging shared secret is missing or too short");
+    return { data: null, failed: false };
+  }
+
   let boundSessionId = sessionId;
 
   const needsSessionBinding = Boolean(authToken || bootstrapProof || previousAuthToken || sessionId);
@@ -181,6 +193,7 @@ async function execute(args: ExecuteArgs): Promise<ExecuteResult> {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      ...(stagingSecret ? { "X-BTL-Staging": stagingSecret } : {}),
       ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
       ...(boundSessionId ? { "X-BTL-Session-ID": boundSessionId } : {}),
       ...(bootstrapProof ? { "X-BTL-Session-Bootstrap": bootstrapProof } : {}),
@@ -188,6 +201,7 @@ async function execute(args: ExecuteArgs): Promise<ExecuteResult> {
       ...(hostHeader ? { Host: hostHeader } : {}),
       ...extraHeaders,
     },
+    ...(IS_STAGING ? { redirect: "error" as const } : {}),
     body: JSON.stringify({ query, variables }),
   };
 
@@ -285,7 +299,7 @@ export async function fetchGraphQL(
   previousAuthToken?: string,
   extraHeaders: Record<string, string> = {}
 ): Promise<any> {
-  if (process.env.APP_ENV === "staging" || process.env.VERCEL === "1") {
+  if (IS_STAGING) {
     // Only anonymous, explicitly named read queries are permitted.
     // Reject mixed documents and shorthand operations rather than guessing.
     const document = query.replace(/#[^\r\n]*/g, "").trim();
