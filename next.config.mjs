@@ -16,6 +16,8 @@ const noIndexHeaders = [
   { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
 ];
 
+const isStaging = process.env.APP_ENV === 'staging' || process.env.VERCEL === '1';
+
 const nextConfig = {
   poweredByHeader: false,
   compress: true,
@@ -32,7 +34,7 @@ const nextConfig = {
 
     minimumCacheTTL: 60 * 60 * 24 * 30,
 
-    dangerouslyAllowLocalIP: true,
+    dangerouslyAllowLocalIP: !isStaging,
 
     remotePatterns: [
       {
@@ -58,6 +60,7 @@ const nextConfig = {
       {
         source: '/:path*',
         headers: [
+          ...(isStaging ? noIndexHeaders : []),
           { key: 'Strict-Transport-Security', value: 'max-age=15552000' },
           { key: 'Content-Security-Policy', value: "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'" },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
