@@ -88,8 +88,14 @@ export default function CategoryHero({ banners, heading }: Props) {
                 className="object-cover object-left md:object-center"
               />
             </div>
+<<<<<<< HEAD
           ) : null)}
           <div aria-hidden="true" className="absolute inset-0 z-20 bg-black/20 md:hidden" />
+=======
+          ))}
+          <div aria-hidden="true" className="absolute inset-0 z-20 bg-black/25 md:hidden" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.65)_0%,rgba(0,0,0,0.4)_40%,transparent_78%)] md:hidden" />
+>>>>>>> 1c605c408a045d4581906b5edd73eb9280d424fa
           <div className="absolute inset-0 bg-gradient-to-t from-[#111215] via-transparent to-transparent opacity-90 block lg:hidden z-20"></div>
           <div className="absolute inset-0 bg-gradient-to-l from-[#111215] via-[#111215]/80 to-transparent w-full z-20 hidden md:block lg:hidden"></div>
         </div>
@@ -107,11 +113,11 @@ export default function CategoryHero({ banners, heading }: Props) {
                 sizes="(max-width: 767px) 288px, 256px"
                 quality={85}
                 loading="lazy"
-                className="object-contain object-center drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)] md:object-right md:drop-shadow-none"
+                className="object-contain object-center drop-shadow-[0_3px_12px_rgba(0,0,0,0.85)] md:object-right md:drop-shadow-none"
               />
             </div>
           )}
-          <p className="text-sm text-brand-white md:mb-4 max-w-lg leading-relaxed line-clamp-2 [text-shadow:0_1px_4px_rgba(0,0,0,0.8)] md:[text-shadow:none]">{currentBanner.subtitle}</p>
+          <p className="text-sm text-brand-white md:mb-4 max-w-lg leading-relaxed line-clamp-2 [text-shadow:0_2px_6px_#000,0_0_14px_#000] md:[text-shadow:none]">{currentBanner.subtitle}</p>
           <div className="flex justify-center md:justify-start">
             <Button href={currentBanner.link || "#"} variant="primary">
               مشاهده و خرید
