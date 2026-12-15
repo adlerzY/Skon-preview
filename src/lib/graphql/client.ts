@@ -315,12 +315,12 @@ export async function fetchGraphQL(
   extraHeaders: Record<string, string> = {}
 ): Promise<any> {
   if (IS_STAGING) {
-    // Only anonymous, explicitly named read queries are permitted.
-    // Reject mixed documents and shorthand operations rather than guessing.
+    // Catalog documents can declare fragments before their named query.
+    // WordPress validates the parsed document before running any resolver.
     const document = query.replace(/#[^\r\n]*/g, "").trim();
     if (authToken || sessionId || bootstrapProof || previousAuthToken ||
         Object.keys(extraHeaders).length ||
-        !/^query\s+[A-Za-z_][A-Za-z_0-9]*\s*(?:\(|\{)/.test(document) ||
+        !/(?:^|\n)[ \t]*query\s+[A-Za-z_][A-Za-z_0-9]*\s*(?:\(|\{)/.test(document) ||
         /\b(?:mutation|subscription)\b/i.test(document)) {
       return null;
     }

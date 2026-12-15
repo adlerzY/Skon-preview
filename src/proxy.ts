@@ -530,6 +530,7 @@ async function proxyInner(request: NextRequest) {
   return finalizeAuthCookie(response, refreshed);
 }
 
+const STAGING_HOME_PATH = "/sandbox-home";
 const STAGING_READ_APIS = new Set([
   "/api/search", "/api/header/games", "/api/header/navigation", "/api/blog/posts",
   "/api/reviews/list", "/api/health",
@@ -542,8 +543,11 @@ function stagingResponse(response: NextResponse): NextResponse {
 }
 
 export async function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  const stagingHome = path === STAGING_HOME_PATH || path.startsWith(`${STAGING_HOME_PATH}/`);
+  if (stagingHome && !IS_STAGING) return new NextResponse(null, { status: 404 });
+
   if (IS_STAGING) {
-    const path = request.nextUrl.pathname;
     const origin = sandboxOrigin();
     const sandbox = origin !== null && request.nextUrl.origin === origin;
     if (sandbox && path === "/api/sandbox/order" && request.method === "POST") {
@@ -559,7 +563,13 @@ export async function proxy(request: NextRequest) {
     for (const name of [AUTH_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE, SESSION_ID_COOKIE, REFRESH_COOLDOWN_COOKIE]) {
       request.cookies.delete(name);
     }
-    if (!sandboxPage) return stagingResponse(await proxyInner(request));
+    const homeRegion = path.replace(/\/$/, "").slice(1).toLowerCase();
+    if (KNOWN_REGIONS.includes(homeRegion)) {
+      const url = request.nextUrl.clone();
+      url.pathname = `${STAGING_HOME_PATH}/${homeRegion}`;
+      return stagingResponse(NextResponse.rewrite(url, { request }));
+    }
+    if (!sandboxPage && !stagingHome) return stagingResponse(await proxyInner(request));
 
     return stagingResponse(NextResponse.next({ request }));
   }

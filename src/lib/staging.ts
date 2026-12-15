@@ -1,6 +1,8 @@
 import "server-only";
 
-export const IS_STAGING = process.env.APP_ENV === "staging" || process.env.VERCEL === "1";
+import { IS_STAGING } from "./staging-environment.mjs";
+
+export { IS_STAGING };
 
 export const SANDBOX_OWNER_COOKIE = "__Host-a2b_sandbox";
 export const SANDBOX_OWNER_PATTERN = /^[0-9a-f]{64}$/;
@@ -14,7 +16,7 @@ export const STAGING_NO_STORE = {
 };
 
 export function sandboxOrigin(): string | null {
-  if (process.env.APP_ENV !== "staging") return null;
+  if (!IS_STAGING || process.env.APP_ENV !== "staging") return null;
   try {
     const url = new URL(process.env.BTL_SANDBOX_STOREFRONT_ORIGIN ?? "");
     if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash ||
