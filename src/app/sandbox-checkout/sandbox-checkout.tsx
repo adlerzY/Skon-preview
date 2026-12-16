@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Button from "@/components/ui/Button";
 import { useCart } from "@/context/CartContext";
+import SandboxSession, { sandboxRequest } from "@/components/sandbox/SandboxSession";
 
 type CartLine = { productId: number; variationId?: number; quantity: number; deliveryMethod: string; region?: string };
 type Attempt = { id: string; items: CartLine[] };
@@ -34,12 +35,17 @@ function remember(attempt: Attempt | null) {
 }
 
 export default function SandboxCheckout() {
+  return <SandboxSession role="customer"><Checkout /></SandboxSession>;
+}
+
+function Checkout() {
   const { cart, isReady, updateQuantity, removeFromCart } = useCart();
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const inFlight = useRef(false);
+  const [orders, setOrders] = useState<{ id: string; status: keyof typeof statusLabels }[]>([]);
 
   useEffect(() => {
     try {
@@ -75,16 +81,7 @@ export default function SandboxCheckout() {
     setError("");
     try {
       const { id, items } = current;
-      const request = () => fetch("/api/sandbox/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, id, items: action === "create" ? items : undefined, success }),
-        cache: "no-store",
-      });
-      let response = await request();
-      if (response.status === 403 && (await response.json()).code === "sandbox_session_started") {
-        response = await request();
-      }
+      const response = await sandboxRequest({ action, id, items: action === "create" ? items : undefined, success });
       if ([400, 404, 409, 422].includes(response.status)) {
         if (response.status === 404 || action === "create") restart();
         setError(response.status === 404
@@ -137,11 +134,29 @@ export default function SandboxCheckout() {
           <Button variant="primary" disabled={busy || !isReady} onClick={() => void submit("create")}>مرور سفارش آزمایشی</Button>
         </>
       )}
+      <button type="button" disabled={busy} onClick={async () => {
+        try {
+          const response = await sandboxRequest({ action: "orders" });
+          if (!response.ok) throw new Error();
+          setOrders((await response.json()).orders);
+          setError("");
+        } catch { setError("فهرست سفارش‌ها در دسترس نیست."); }
+      }}>سفارش‌های آزمایشی من</button>
+      <ul>{orders.map((previous) => (
+        <li key={previous.id}>
+          <button type="button" disabled={busy} onClick={() => {
+            const selected = { id: previous.id, items: [] };
+            remember(selected);
+            setOrder(null);
+            setAttempt(selected);
+          }}>{previous.id} · {statusLabels[previous.status]}</button>
+        </li>
+      ))}</ul>
       {error && <p role="alert">{error}</p>}
       {attempt && !order && (
         <div className="flex flex-wrap gap-3">
           <Button variant="primary" disabled={busy} onClick={() => void submit("status")}>بررسی وضعیت سفارش</Button>
-          <Button variant="primary" disabled={busy} onClick={() => void submit("create")}>تلاش مجدد برای ثبت</Button>
+          {attempt.items.length > 0 && <Button variant="primary" disabled={busy} onClick={() => void submit("create")}>تلاش مجدد برای ثبت</Button>}
         </div>
       )}
       {order && (
