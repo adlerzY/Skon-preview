@@ -12,7 +12,7 @@ interface CartItem {
   productId: number;
   variationId?: number;
   quantity?: number;
-  price?: number;
+  price: number;
   deliveryMethod: string;
   region?: string;
   variationName?: string;
@@ -43,9 +43,10 @@ export async function POST(request: NextRequest) {
 
     let totalQuantity = 0;
     for (const item of items) {
-      if (!Number.isInteger(item.productId) || item.productId <= 0) return errorResponse("VALIDATION_ERROR", "شناسه محصول نامعتبر است", 400);
+      if (!Number.isInteger(item?.productId) || item.productId <= 0) return errorResponse("VALIDATION_ERROR", "شناسه محصول نامعتبر است", 400);
       if (item.variationId != null && (!Number.isInteger(item.variationId) || item.variationId <= 0)) return errorResponse("VALIDATION_ERROR", "شناسه ویژگی محصول نامعتبر است", 400);
       if (item.quantity != null && (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99)) return errorResponse("VALIDATION_ERROR", "تعداد نامعتبر است", 400);
+      if (!Number.isFinite(item.price) || item.price < 0) return errorResponse("VALIDATION_ERROR", "قیمت نامعتبر است", 400);
       totalQuantity += item.quantity || 1;
     }
     if (totalQuantity > MAX_CART_QUANTITY) return errorResponse("VALIDATION_ERROR", `سقف خرید ${MAX_CART_QUANTITY} عدد می‌باشد`, 400);
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
       productId: item.productId,
       variationId: item.variationId || undefined,
       quantity: item.quantity || 1,
-      clientPrice: Number.isFinite(Number(item.price)) ? Number(item.price) : undefined,
+      clientPrice: item.price,
       metaData: [
         { key: "روش تحویل", value: item.deliveryMethod },
         ...(item.region ? [{ key: "ریجن", value: item.region }] : []),

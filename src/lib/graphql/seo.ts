@@ -29,10 +29,25 @@ export interface SeoProductIndexItem {
   categories: Array<{ slug: string; name: string }>;
 }
 
+function nextSitemapCursor(
+  pageInfo: { hasNextPage?: boolean; endCursor?: string | null } | null | undefined,
+  cursors: Set<string>,
+  maxPages: number,
+  index: string,
+): string | null {
+  if (pageInfo?.hasNextPage === false) return null;
+  const cursor = pageInfo?.endCursor;
+  if (pageInfo?.hasNextPage !== true || typeof cursor !== "string" || !cursor ||
+      cursors.has(cursor) || cursors.size + 1 >= maxPages) {
+    throw new Error("sitemap_" + index + "_incomplete");
+  }
+  cursors.add(cursor);
+  return cursor;
+}
+
 async function loadProductIndex() {
   const items: SeoProductIndexItem[] = [];
   let after: string | null = null;
-  let page = 0;
 
   let legacy = false;
   const cursors = new Set<string>();
@@ -65,7 +80,6 @@ async function loadProductIndex() {
       items.length = 0;
       cursors.clear();
       after = null;
-      page = 0;
       data = await query(null, true);
     }
     if (!Array.isArray(data?.products?.nodes)) throw new Error("sitemap_products_unavailable");
@@ -90,14 +104,8 @@ async function loadProductIndex() {
       });
     }
 
-    const pageInfo = data.products.pageInfo;
-    if (!pageInfo?.hasNextPage) break;
-    if (!pageInfo.endCursor || cursors.has(pageInfo.endCursor) || ++page >= (legacy ? 417 : 100)) {
-      throw new Error("sitemap_products_incomplete");
-    }
-    after = pageInfo.endCursor;
-    cursors.add(pageInfo.endCursor);
-  } while (true);
+    after = nextSitemapCursor(data.products.pageInfo, cursors, legacy ? 417 : 100, "products");
+  } while (after !== null);
 
   return items;
 }
@@ -105,7 +113,7 @@ async function loadProductIndex() {
 async function loadProductCategoryIndex() {
   const items: SeoProductCategoryIndexItem[] = [];
   let after: string | null = null;
-  let page = 0;
+  const cursors = new Set<string>();
 
   do {
     const data = await fetchGraphQL(
@@ -129,11 +137,8 @@ async function loadProductCategoryIndex() {
       items.push({ slug: category.slug, name: category.name || category.slug, count: category.count ?? null });
     }
 
-    const pageInfo = data.productCategories?.pageInfo;
-    if (!pageInfo?.hasNextPage || !pageInfo.endCursor) break;
-    after = pageInfo.endCursor;
-    page += 1;
-  } while (page < 100);
+    after = nextSitemapCursor(data.productCategories.pageInfo, cursors, 100, "productCategories");
+  } while (after !== null);
 
   return items;
 }
@@ -141,7 +146,7 @@ async function loadProductCategoryIndex() {
 async function loadBlogCategoryIndex() {
   const items: SeoBlogCategoryIndexItem[] = [];
   let after: string | null = null;
-  let page = 0;
+  const cursors = new Set<string>();
 
   do {
     const data = await fetchGraphQL(
@@ -165,11 +170,8 @@ async function loadBlogCategoryIndex() {
       items.push({ slug: category.slug, name: category.name || category.slug, count: category.count ?? null });
     }
 
-    const pageInfo = data.categories?.pageInfo;
-    if (!pageInfo?.hasNextPage || !pageInfo.endCursor) break;
-    after = pageInfo.endCursor;
-    page += 1;
-  } while (page < 100);
+    after = nextSitemapCursor(data.categories.pageInfo, cursors, 100, "categories");
+  } while (after !== null);
 
   return items;
 }
@@ -177,7 +179,7 @@ async function loadBlogCategoryIndex() {
 async function loadBlogPostIndex() {
   const items: SeoBlogPostIndexItem[] = [];
   let after: string | null = null;
-  let page = 0;
+  const cursors = new Set<string>();
 
   do {
     const data = await fetchGraphQL(
@@ -222,11 +224,8 @@ async function loadBlogPostIndex() {
       items.push({ slug: post.slug, date: post.date ?? null, modified: post.modified ?? null, categories });
     }
 
-    const pageInfo = data.posts?.pageInfo;
-    if (!pageInfo?.hasNextPage || !pageInfo.endCursor) break;
-    after = pageInfo.endCursor;
-    page += 1;
-  } while (page < 100);
+    after = nextSitemapCursor(data.posts.pageInfo, cursors, 100, "posts");
+  } while (after !== null);
 
   return items;
 }

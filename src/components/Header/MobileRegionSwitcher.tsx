@@ -46,9 +46,8 @@ export default function MobileRegionSwitcher({ regions, initialRegion }: MobileR
 
   const handleSelect = (slug: string) => {
     setIsOpen(false);
-    if (slug === currentRegionSlug) return;
-
     setClientCookie("store_region", slug);
+    if (slug === currentRegionSlug) return;
 
     let newPathname: string;
     if (firstSegmentIsRegion) {
