@@ -4,8 +4,8 @@ import { IS_STAGING } from "./staging-environment.mjs";
 
 export { IS_STAGING };
 
-export const SANDBOX_OWNER_COOKIE = "__Host-a2b_sandbox";
-export const SANDBOX_OWNER_PATTERN = /^[0-9a-f]{64}$/;
+export const SANDBOX_SESSION_COOKIES = { customer: "__Host-a2b_sandbox_customer", admin: "__Host-a2b_sandbox_admin" } as const;
+export const SANDBOX_SESSION_PATTERN = /^[0-9a-f]{64}$/;
 export const SANDBOX_RESPONSE_HEADER = "X-BTL-Sandbox-Response";
 
 export const STAGING_NO_STORE = {

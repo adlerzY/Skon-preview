@@ -546,6 +546,7 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const stagingHome = path === STAGING_HOME_PATH || path.startsWith(`${STAGING_HOME_PATH}/`);
   if (stagingHome && !IS_STAGING) return new NextResponse(null, { status: 404 });
+  if (path === "/sandbox-admin" && !IS_STAGING) return new NextResponse(null, { status: 404 });
 
   if (IS_STAGING) {
     const origin = sandboxOrigin();
@@ -553,7 +554,7 @@ export async function proxy(request: NextRequest) {
     if (sandbox && path === "/api/sandbox/order" && request.method === "POST") {
       return stagingResponse(NextResponse.next());
     }
-    const sandboxPage = path === "/cart" || path === "/sandbox-checkout";
+    const sandboxPage = path === "/cart" || path === "/sandbox-checkout" || path === "/sandbox-admin";
     if (!["GET", "HEAD"].includes(request.method) ||
         ((path === "/api" || path.startsWith("/api/")) && !STAGING_READ_APIS.has(path)) ||
         (sandboxPage && !sandbox) ||
