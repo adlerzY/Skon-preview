@@ -6,7 +6,7 @@ const stub = code => ({ url: "data:text/javascript," + encodeURIComponent(code),
 registerHooks({
   resolve(id, context, next) {
     if (id === "server-only") return stub("export {}");
-    if (id === "next/cache") return stub("export const unstable_cache = fn => fn;");
+    if (id === "@/lib/storefrontCache") return stub("export const storefrontCache = fn => fn;");
     if (id === "./client") return stub("export const fetchGraphQL = (...args) => globalThis.fixtureQuery(...args);");
     if (id === "./auth") return next("./auth.ts", context);
     if (id === "@/lib/orderVisibility") return next("../orderVisibility.ts", context);
@@ -39,6 +39,10 @@ test("private order read supplements only a missing payment on the first unfilte
   }
 });
 
+const lastPage = { hasNextPage: false, endCursor: null };
+const emptyPage = { nodes: [], pageInfo: lastPage };
+const emptyIndexes = { posts: emptyPage, productCategories: emptyPage, categories: emptyPage };
+
 test("sitemap starts four independent reads and keeps region values on either plugin version", async () => {
   for (const legacy of [false, true]) {
     let calls = 0;
@@ -48,9 +52,9 @@ test("sitemap starts four independent reads and keeps region values on either pl
       if (query.includes("GetSeoProductIndex")) {
         if (legacy && query.includes("btlOfferedRegions")) return null;
         const regions = legacy ? { variationCards: [{ regionSlug: "us" }] } : { btlOfferedRegions: ["us"] };
-        return { products: { nodes: [{ slug: "demo", productCategories: { nodes: [{ slug: "games" }] }, ...regions }] } };
+        return { products: { nodes: [{ slug: "demo", productCategories: { nodes: [{ slug: "games" }] }, ...regions }], pageInfo: lastPage } };
       }
-      return { posts: { nodes: [] }, productCategories: { nodes: [] }, categories: { nodes: [] } };
+      return emptyIndexes;
     };
     const pending = getSeoSitemapData();
     assert.equal(calls, 4);
@@ -62,7 +66,7 @@ test("sitemap starts four independent reads and keeps region values on either pl
 
 test("partial sitemap is rejected instead of cached", async () => {
   globalThis.fixtureQuery = async query => query.includes("GetSeoProductIndex") ? null :
-    { posts: { nodes: [] }, productCategories: { nodes: [] }, categories: { nodes: [] } };
+    emptyIndexes;
   await assert.rejects(getSeoSitemapData(), /sitemap_products_unavailable/);
 });
 
@@ -70,12 +74,12 @@ test("sitemap retries an empty index on a smaller legacy query and rejects a mis
   let recover = true;
   globalThis.fixtureQuery = async query => {
     if (!query.includes("GetSeoProductIndex")) return {
-      productCategories:{nodes:[{slug:"games",count:2}]}, categories:{nodes:[]}, posts:{nodes:[]}
+      ...emptyIndexes, productCategories: { nodes: [{ slug: "games", count: 2 }], pageInfo: lastPage }
     };
-    if (query.includes("btlOfferedRegions") || !recover) return {products:{nodes:[]}};
+    if (query.includes("btlOfferedRegions") || !recover) return { products: emptyPage };
     assert.doesNotMatch(query,/modified/);
     const item = {slug:"sample", variationCards:[{regionSlug:"us"}], productCategories:{nodes:[{slug:"games"}]}};
-    return {products:{nodes:[item]}};
+    return { products: { nodes: [item], pageInfo: lastPage } };
   };
   const index = await getSeoSitemapData();
   assert.equal(index.products[0].slug,"sample");
@@ -87,6 +91,21 @@ test("sitemap retries an empty index on a smaller legacy query and rejects a mis
 test("incomplete product pages cannot silently truncate the sitemap", async () => {
   globalThis.fixtureQuery = async query => query.includes("GetSeoProductIndex")
     ? {products:{nodes:[{slug:"sample", productCategories:{nodes:[{slug:"games"}]}}],pageInfo:{hasNextPage:true,endCursor:"same"}}}
-    : {posts:{nodes:[]}, productCategories:{nodes:[]}, categories:{nodes:[]}};
+    : emptyIndexes;
   await assert.rejects(getSeoSitemapData(),/sitemap_products_incomplete/);
+});
+
+test("sitemap rejects missing or repeated pagination in related indexes", async () => {
+  const product = { slug: "sample", productCategories: { nodes: [{ slug: "games" }] } };
+  for (const [pattern, index] of [["GetSeoProductCategoryIndex", "productCategories"],
+    ["GetSeoBlogCategoryIndex", "categories"], ["GetSeoBlogPostIndex", "posts"]]) {
+    for (const pageInfo of [undefined, { hasNextPage: true, endCursor: "same" }]) {
+      globalThis.fixtureQuery = async query => {
+        if (query.includes(pattern)) return { [index]: { nodes: [], pageInfo } };
+        if (query.includes("GetSeoProductIndex")) return { products: { nodes: [product], pageInfo: lastPage } };
+        return emptyIndexes;
+      };
+      await assert.rejects(getSeoSitemapData(), new RegExp("sitemap_" + index + "_incomplete"));
+    }
+  }
 });

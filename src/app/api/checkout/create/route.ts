@@ -10,7 +10,7 @@ import { getJwtDatabaseId } from "@/lib/auth/jwt";
 
 interface CheckoutCartItem {
   productId: number;
-  price?: number;
+  price: number;
   variationId?: number;
   quantity?: number;
   deliveryMethod: string;
@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
     let totalQuantity = 0;
 
     for (const item of items) {
-      if (!Number.isInteger(item.productId) || item.productId <= 0) {
+      if (!Number.isInteger(item?.productId) || item.productId <= 0) {
         return errorResponse("VALIDATION_ERROR", "شناسه محصول نامعتبر است", 400);
       }
       if (item.variationId != null && (!Number.isInteger(item.variationId) || item.variationId <= 0)) {
@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
       if (item.quantity != null && (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99)) {
         return errorResponse("VALIDATION_ERROR", "تعداد نامعتبر است", 400);
       }
-      if (item.price !== undefined && (!Number.isFinite(item.price) || item.price < 0)) {
+      if (!Number.isFinite(item?.price) || item.price < 0) {
         return errorResponse("VALIDATION_ERROR", "قیمت نامعتبر است", 400);
       }
       totalQuantity += item.quantity || 1;

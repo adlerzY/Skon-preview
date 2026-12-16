@@ -52,9 +52,8 @@ export default function RegionSwitcher({ regions, initialRegion }: RegionSwitche
   const currentRegion = activeRegions.find((r) => r.slug === currentRegionSlug) || activeRegions[0];
 
   const handleRegionChange = (slug: string) => {
-    if (slug === currentRegionSlug) return;
-
     setClientCookie("store_region", slug);
+    if (slug === currentRegionSlug) return;
     
     let newPathname = "";
     const updatedSegments = [...segments];
