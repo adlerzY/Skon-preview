@@ -34,6 +34,9 @@
     "typescript": "^5"
   },
   "overrides": {
+    "isomorphic-dompurify": {
+      "jsdom": "26.1.0"
+    },
     "qrcode.react": {
       "react": "$react"
     }
